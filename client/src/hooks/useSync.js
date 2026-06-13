@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-const STEPS = { total: "总资产", list: "基金列表", hqb: "活期宝", pension: "养老", gold: "黄金" };
+const STEPS = { total: "总资产", list: "基金列表", hqb: "活期宝", pension: "养老", gold: "黄金", rank: "同类排名" };
 const STEP_COUNT = Object.keys(STEPS).length;
 
 export function useSync(onDone) {

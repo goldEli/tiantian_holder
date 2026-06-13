@@ -53,7 +53,7 @@ function App() {
       <div className="section-title">
         基金持仓 <span className="badge">{funds.length} 只</span>
       </div>
-      <div className="table-wrap">{data && <FundTable list={data.list} />}</div>
+      <div className="table-wrap">{data && <FundTable list={data.list} ranks={data.ranks} />}</div>
 
       <div className="section-title" style={{ marginTop: 28 }}>
         活期宝持仓明细 <span className="badge">{hqbCount} 只</span>

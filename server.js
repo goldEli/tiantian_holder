@@ -19,12 +19,12 @@ if (existsSync(CLIENT_DIST)) {
   app.use(express.static(path.join(__dirname, "public")));
 }
 
-function runTtskill(skillId, action) {
+function runTtskill(skillId, action, body = "{}") {
   return new Promise((resolve, reject) => {
     const child = spawn(TTSKILL, [
       "invoke", skillId,
       "--action", action,
-      "--body", "{}",
+      "--body", body,
     ], { timeout: 30000 });
 
     let stdout = "";
@@ -45,6 +45,30 @@ function runTtskill(skillId, action) {
 
     child.on("error", reject);
   });
+}
+
+async function fetchFundRanks(fundCodes, concurrency = 5) {
+  const ranks = {};
+  const batch = [...fundCodes];
+  while (batch.length) {
+    const chunk = batch.splice(0, concurrency);
+    const results = await Promise.allSettled(
+      chunk.map((code) => runTtskill("TTFUND_BASE_INFOS", "query", JSON.stringify({ fcode: code })))
+    );
+    for (let i = 0; i < chunk.length; i++) {
+      const r = results[i];
+      if (r.status === "fulfilled" && r.value) {
+        const pi = r.value.expansion?.comprehensive_info?.period_increase;
+        if (pi) {
+          const month = pi.find((p) => p.title === "Y");
+          if (month && month.rank && month.sc) {
+            ranks[chunk[i]] = { rank: month.rank, sc: month.sc };
+          }
+        }
+      }
+    }
+  }
+  return ranks;
 }
 
 app.get("/api/holdings", async (_req, res) => {
@@ -83,6 +107,12 @@ app.post("/api/sync", async (_req, res) => {
     send({ step: "gold", status: "running", text: "正在获取黄金持仓..." });
     const gold = await runTtskill("ACCOUNT_HOLDING", "holding_gold");
 
+    send({ step: "rank", status: "running", text: "正在获取近1月同类排名..." });
+    const fundCodes = list.holding_list_result
+      .filter((f) => f.ptype === "fund" && f.fundCode !== "hqb")
+      .map((f) => f.fundCode);
+    const ranks = await fetchFundRanks(fundCodes);
+
     const result = {
       ts: Date.now(),
       total: total.holding_total_result,
@@ -90,6 +120,7 @@ app.post("/api/sync", async (_req, res) => {
       hqb: hqb.holding_hqb_result,
       pension: pension.holding_pension_result,
       gold: gold.holding_gold_result,
+      ranks,
     };
 
     await writeFile(CACHE_FILE, JSON.stringify(result, null, 2), "utf-8");

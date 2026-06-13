@@ -3,7 +3,20 @@ import { html } from "gridjs";
 import "gridjs/dist/theme/mermaid.css";
 import { fmtMoney, moneyVal, numClass, pctClass, dailyFmt, escHtml } from "../utils";
 
-export default function FundTable({ list }) {
+function rankClass(rank, sc) {
+  if (!rank || !sc) return "cell-rank";
+  const pct = parseInt(rank) / parseInt(sc) * 100;
+  if (pct <= 20) return "cell-rank-top";
+  if (pct <= 50) return "cell-rank-good";
+  return "cell-rank";
+}
+
+function rankFmt(rank, sc) {
+  if (!rank || !sc) return "--";
+  return `${rank}/${sc}`;
+}
+
+export default function FundTable({ list, ranks }) {
   const funds = (list || []).filter((f) => f.ptype === "fund");
 
   if (!funds.length) {
@@ -17,6 +30,8 @@ export default function FundTable({ list }) {
     moneyVal(f.constantProfit),
     parseFloat(String(f.constantProfitRate).replace("%", "")) || 0,
     moneyVal(f.dailyProfit),
+    ranks?.[f.fundCode]?.rank || null,
+    ranks?.[f.fundCode]?.sc || null,
   ]);
 
   return (
@@ -24,7 +39,7 @@ export default function FundTable({ list }) {
       columns={[
         {
           name: "基金名称",
-          width: "280px",
+          width: "260px",
           formatter: (_, r) =>
             html(`<span class="cell-name">${escHtml(r.cells[0].data)}</span><span class="tag tag-fund">基金</span>`),
         },
@@ -35,22 +50,31 @@ export default function FundTable({ list }) {
         },
         {
           name: "持有金额",
-          width: "120px",
+          width: "110px",
           formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`),
         },
         {
           name: "累计收益",
-          width: "120px",
+          width: "110px",
           formatter: (_, r) =>
             html(`<span class="${numClass(r.cells[3].data)}">${fmtMoney(r.cells[3].data)}</span>`),
         },
         {
           name: "累计收益率",
-          width: "100px",
+          width: "90px",
           formatter: (_, r) => {
             const raw = funds.find((f) => f.fundCode === r.cells[1].data);
             const pct = raw ? raw.constantProfitRate : "--";
             return html(`<span class="${pctClass(pct)}">${pct}</span>`);
+          },
+        },
+        {
+          name: "近1月排名",
+          width: "100px",
+          formatter: (_, r) => {
+            const rk = r.cells[6]?.data;
+            const sc = r.cells[7]?.data;
+            return html(`<span class="${rankClass(rk, sc)}">${rankFmt(rk, sc)}</span>`);
           },
         },
         {
