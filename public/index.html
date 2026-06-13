@@ -181,6 +181,7 @@ function renderFundTable(data) {
   document.getElementById("fundCount").textContent = `${funds.length} 只`;
 
   if (fundGrid) { fundGrid.destroy(); fundGrid = null; }
+  document.getElementById("fundTable").replaceChildren();
 
   if (!funds.length) {
     document.getElementById("fundTable").innerHTML = `<div class="empty-state">暂无基金持仓</div>`;
@@ -192,8 +193,6 @@ function renderFundTable(data) {
     f.fundName,
     f.fundCode,
     moneyVal(f.assetValue),
-    moneyVal(f.holdProfit),
-    parseFloat(String(f.holdProfitRate).replace("%", "")) || 0,
     moneyVal(f.constantProfit),
     parseFloat(String(f.constantProfitRate).replace("%", "")) || 0,
     moneyVal(f.dailyProfit),
@@ -207,25 +206,16 @@ function renderFundTable(data) {
         formatter: (_, r) => gridjs.html(`<span class="cell-code">${h(r.cells[1].data)}</span>`) },
       { name: "持有金额", width: "120px",
         formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`) },
-      { name: "持仓收益", width: "120px",
+      { name: "累计收益", width: "120px",
         formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[3].data)}">${fmtMoney(r.cells[3].data)}</span>`) },
-      { name: "持仓收益率", width: "100px",
-        formatter: (_, r) => {
-          const v = r.cells[4].data;
-          const raw = funds.find(f => f.fundCode === r.cells[1].data);
-          const pct = raw ? raw.holdProfitRate : "--";
-          return gridjs.html(`<span class="${pctClass(pct)}">${pct}</span>`);
-        } },
-      { name: "持有收益", width: "120px",
-        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[5].data)}">${fmtMoney(r.cells[5].data)}</span>`) },
-      { name: "持有收益率", width: "100px",
+      { name: "累计收益率", width: "100px",
         formatter: (_, r) => {
           const raw = funds.find(f => f.fundCode === r.cells[1].data);
           const pct = raw ? raw.constantProfitRate : "--";
           return gridjs.html(`<span class="${pctClass(pct)}">${pct}</span>`);
         } },
       { name: "日收益", width: "100px",
-        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[7].data)}">${dailyFmt(r.cells[7].data)}</span>`) },
+        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[5].data)}">${dailyFmt(r.cells[5].data)}</span>`) },
     ],
     data: rows,
     sort: true,
@@ -247,6 +237,7 @@ function renderHqbTable(data) {
   }
 
   if (hqbGrid) { hqbGrid.destroy(); hqbGrid = null; }
+  document.getElementById("hqbTable").replaceChildren();
 
   document.getElementById("hqbCount").textContent = `${hqbData.totalCount} 只`;
 
@@ -325,7 +316,7 @@ async function doSync() {
         try {
           const msg = JSON.parse(line);
           if (msg.step === "error") { status.textContent = "错误: " + msg.text; return; }
-          if (msg.step === "done") { status.textContent = "同步完成"; fill.style.width = "100%"; return; }
+          if (msg.step === "done") { status.textContent = "同步完成"; fill.style.width = "100%"; break; }
           stepsDone[msg.step] = true;
           fill.style.width = (Object.keys(stepsDone).length / 5 * 100) + "%";
           status.textContent = msg.text;

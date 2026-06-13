@@ -10,8 +10,14 @@ const TTSKILL = "/Users/eli/.local/bin/ttskill";
 const CACHE_FILE = path.join(__dirname, "cache.json");
 
 const app = express();
-app.use(express.static(path.join(__dirname, "public")));
 app.use(express.json());
+
+const CLIENT_DIST = path.join(__dirname, "client", "dist");
+if (existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST));
+} else {
+  app.use(express.static(path.join(__dirname, "public")));
+}
 
 function runTtskill(skillId, action) {
   return new Promise((resolve, reject) => {
