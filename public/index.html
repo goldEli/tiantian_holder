@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天天基金 · 持仓总览</title>
+<link href="https://cdn.jsdelivr.net/npm/gridjs@6.2.0/dist/theme/mermaid.min.css" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f6fa; color: #2d3436; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+  h1 .dot { width: 8px; height: 8px; border-radius: 50%; background: #e17055; }
+  h1 .dot.fresh { background: #00b894; }
+
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .btn-sync {
+    padding: 10px 24px; border: none; border-radius: 8px; cursor: pointer;
+    background: #0984e3; color: #fff; font-size: 14px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; transition: background .2s;
+  }
+  .btn-sync:hover { background: #0770c2; }
+  .btn-sync:disabled { background: #b2bec3; cursor: not-allowed; }
+  .btn-sync .spinner { display: none; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin .6s linear infinite; }
+  .btn-sync.syncing .spinner { display: block; }
+  .btn-sync.syncing .btn-text::after { content: " 同步中..."; }
+  .btn-sync .btn-text::after { content: " 同步数据"; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-bar { flex: 1; min-width: 200px; height: 6px; background: #dfe6e9; border-radius: 3px; overflow: hidden; display: none; }
+  .progress-bar.active { display: block; }
+  .progress-bar .fill { height: 100%; background: #00b894; border-radius: 3px; transition: width .3s; width: 0; }
+  .status-text { font-size: 13px; color: #636e72; }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card .label { font-size: 13px; color: #636e72; margin-bottom: 6px; }
+  .card .value { font-size: 26px; font-weight: 700; color: #2d3436; }
+
+  .section-title { font-size: 16px; font-weight: 600; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .section-title .badge { font-size: 12px; background: #dfe6e9; padding: 2px 8px; border-radius: 10px; color: #636e72; }
+
+  .table-wrap { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+
+  /* Grid.js overrides */
+  .gridjs-wrapper { border: none !important; box-shadow: none !important; }
+  .gridjs-table { font-size: 13px; }
+  .gridjs-th { background: #f8f9fa !important; font-weight: 500 !important; color: #636e72 !important; }
+  .gridjs-td { padding: 9px 14px !important; }
+  .gridjs-search { margin-bottom: 8px; }
+  .gridjs-search-input { font-size: 13px; padding: 6px 10px; border-radius: 6px; border: 1px solid #dfe6e9; }
+  .gridjs-pagination .gridjs-pages button { font-size: 13px; border-radius: 4px; }
+  .gridjs-pagination .gridjs-pages button.gridjs-currentPage { background: #0984e3; }
+
+  .cell-name { font-weight: 500; }
+  .cell-code { font-family: "SF Mono", Monaco, monospace; font-size: 12px; color: #636e72; }
+  .cell-num { font-variant-numeric: tabular-nums; text-align: right; }
+  .cell-pos { color: #e17055; font-variant-numeric: tabular-nums; text-align: right; }
+  .cell-neg { color: #00b894; font-variant-numeric: tabular-nums; text-align: right; }
+  .cell-pct { font-variant-numeric: tabular-nums; text-align: right; }
+  .cell-pct-pos { color: #e17055; font-variant-numeric: tabular-nums; text-align: right; }
+  .cell-pct-neg { color: #00b894; font-variant-numeric: tabular-nums; text-align: right; }
+
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .tag-fund { background: #ffeaa7; color: #d68910; margin-left: 6px; }
+  .tag-hqb { background: #e8f5fd; color: #0984e3; margin-left: 6px; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: #b2bec3; }
+  .timestamp { font-size: 12px; color: #b2bec3; margin-top: 24px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>天天基金 · 持仓总览 <span class="dot" id="statusDot"></span></h1>
+
+  <div class="toolbar">
+    <button class="btn-sync" id="btnSync" onclick="doSync()">
+      <span class="spinner"></span><span class="btn-text"></span>
+    </button>
+    <div class="progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
+    <span class="status-text" id="statusText"></span>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="section-title">基金持仓 <span class="badge" id="fundCount"></span></div>
+  <div class="table-wrap" id="fundTable"></div>
+
+  <div class="section-title" style="margin-top:28px">活期宝持仓明细 <span class="badge" id="hqbCount"></span></div>
+  <div class="table-wrap" id="hqbTable"></div>
+
+  <div class="timestamp" id="timestamp"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gridjs@6.2.0/dist/gridjs.umd.js"></script>
+<script>
+const STEPS = { total: "总资产", list: "基金列表", hqb: "活期宝", pension: "养老", gold: "黄金" };
+let currentData = null;
+let fundGrid = null;
+let hqbGrid = null;
+
+function fmtMoney(v) {
+  if (v == null || v === "--") return "--";
+  const n = parseFloat(v);
+  if (isNaN(n)) return v;
+  return n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function moneyVal(v) {
+  if (v == null || v === "--") return NaN;
+  return parseFloat(v);
+}
+
+function pctClass(v) {
+  if (v == null || v === "--") return "cell-pct";
+  const n = parseFloat(String(v).replace("%",""));
+  if (isNaN(n)) return "cell-pct";
+  return n > 0 ? "cell-pct-pos" : n < 0 ? "cell-pct-neg" : "cell-pct";
+}
+
+function numClass(v) {
+  if (v == null || v === "--") return "cell-num";
+  const n = parseFloat(v);
+  if (isNaN(n)) return "cell-num";
+  return n > 0 ? "cell-pos" : n < 0 ? "cell-neg" : "cell-num";
+}
+
+function dailyFmt(v) {
+  if (v === "--") return "--";
+  const n = parseFloat(v);
+  if (isNaN(n)) return v;
+  return (n > 0 ? "+" : "") + fmtMoney(v);
+}
+
+async function loadCache() {
+  const res = await fetch("/api/holdings");
+  const data = await res.json();
+  if (!data.empty) render(data);
+  updateStatus(data);
+}
+
+function updateStatus(data) {
+  const dot = document.getElementById("statusDot");
+  if (data?.cached) {
+    dot.classList.add("fresh");
+    document.getElementById("timestamp").textContent =
+      `上次同步: ${new Date(data.ts).toLocaleString("zh-CN")} (${data.age_sec}秒前)`;
+  } else {
+    dot.classList.remove("fresh");
+    document.getElementById("timestamp").textContent = "尚未同步";
+  }
+}
+
+function render(data) {
+  currentData = data;
+  renderSummary(data);
+  renderFundTable(data);
+  renderHqbTable(data);
+  updateStatus(data);
+}
+
+function renderSummary(data) {
+  const t = data.total || {};
+  const items = [
+    { label: "总资产", value: t.total },
+    { label: "基金资产", value: t.fund },
+    { label: "活期宝", value: t.hqb },
+    { label: "投顾资产", value: t.tg },
+    { label: "高端理财", value: t.gdlc },
+    { label: "养老资产", value: t.pension },
+    { label: "黄金资产", value: t.gold },
+  ];
+  document.getElementById("summary").innerHTML = items
+    .map((i) => `<div class="card"><div class="label">${i.label}</div><div class="value">${fmtMoney(i.value)}</div></div>`)
+    .join("");
+}
+
+function renderFundTable(data) {
+  const list = data.list || [];
+  const funds = list.filter((f) => f.ptype === "fund");
+  document.getElementById("fundCount").textContent = `${funds.length} 只`;
+
+  if (fundGrid) { fundGrid.destroy(); fundGrid = null; }
+
+  if (!funds.length) {
+    document.getElementById("fundTable").innerHTML = `<div class="empty-state">暂无基金持仓</div>`;
+    return;
+  }
+
+  const rows = funds.map((f) => [
+    gridjs.html(`<span class="cell-name">${h(f.fundName)}</span><span class="tag tag-fund">基金</span>`),
+    h(f.fundCode),
+    moneyVal(f.assetValue),
+    moneyVal(f.holdProfit),
+    moneyVal(f.constantProfit),
+    moneyVal(f.dailyProfit),
+  ]);
+
+  fundGrid = new gridjs.Grid({
+    columns: [
+      { name: "基金名称", width: "280px" },
+      { name: "代码", width: "90px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-code">${h(r.cells[1].data)}</span>`) },
+      { name: "持有金额", width: "120px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`) },
+      { name: "持仓收益", width: "120px",
+        formatter: (_, r) => {
+          const v = fmtMoney(funds[r.cells[1].data ? 0 : 0].holdProfit); // use index from row
+          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
+          const fv = funds[idx] || funds[0];
+          return gridjs.html(`<span class="${numClass(fv.holdProfit)}">${fmtMoney(fv.holdProfit)}</span>`);
+        } },
+      { name: "持仓收益率", width: "100px",
+        formatter: (_, r) => {
+          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
+          const fv = funds[Math.max(0, idx)];
+          return gridjs.html(`<span class="${pctClass(fv.holdProfitRate)}">${fv.holdProfitRate}</span>`);
+        } },
+      { name: "持有收益", width: "120px",
+        formatter: (_, r) => {
+          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
+          const fv = funds[Math.max(0, idx)];
+          return gridjs.html(`<span class="${numClass(fv.constantProfit)}">${fmtMoney(fv.constantProfit)}</span>`);
+        } },
+      { name: "持有收益率", width: "100px",
+        formatter: (_, r) => {
+          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
+          const fv = funds[Math.max(0, idx)];
+          return gridjs.html(`<span class="${pctClass(fv.constantProfitRate)}">${fv.constantProfitRate}</span>`);
+        } },
+      { name: "日收益", width: "100px",
+        formatter: (_, r) => {
+          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
+          const fv = funds[Math.max(0, idx)];
+          return gridjs.html(`<span class="${numClass(fv.dailyProfit)}">${dailyFmt(fv.dailyProfit)}</span>`);
+        } },
+    ],
+    data: rows,
+    sort: true,
+    search: { enabled: true, placeholder: "搜索基金..." },
+    pagination: { enabled: true, limit: 30 },
+    language: {
+      search: { placeholder: "搜索基金..." },
+      pagination: { showing: "显示", to: "至", of: "共", results: () => "条" }
+    },
+    className: {
+      td: "gridjs-td-align-right",
+    }
+  }).render(document.getElementById("fundTable"));
+}
+
+function renderHqbTable(data) {
+  const hqbData = data.hqb;
+  if (!hqbData || !hqbData.holds?.length) {
+    document.getElementById("hqbTable").innerHTML = `<div class="empty-state">暂无语期宝持仓</div>`;
+    document.getElementById("hqbCount").textContent = "0 只";
+    return;
+  }
+
+  if (hqbGrid) { hqbGrid.destroy(); hqbGrid = null; }
+
+  document.getElementById("hqbCount").textContent = `${hqbData.totalCount} 只`;
+
+  const rows = hqbData.holds.map((h) => [
+    gridjs.html(`<span class="cell-name">${h(h.fundName)}</span><span class="tag tag-hqb">活期宝</span>`),
+    h.fundCode,
+    parseFloat(h.assetValue),
+    parseFloat(h.availableVol),
+    parseFloat(h.currentRealBalance),
+    parseFloat(h.unpaidProfit),
+    parseFloat(h.unitAccrual),
+    parseFloat(h.annual7D),
+    h.navDate,
+  ]);
+
+  hqbGrid = new gridjs.Grid({
+    columns: [
+      { name: "基金名称", width: "250px" },
+      { name: "代码", width: "90px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-code">${h(r.cells[1].data)}</span>`) },
+      { name: "总份额", width: "120px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`) },
+      { name: "可取份额", width: "120px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[3].data)}</span>`) },
+      { name: "可用份额", width: "120px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[4].data)}</span>`) },
+      { name: "未付收益", width: "100px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[5].data)}</span>`) },
+      { name: "万分收益", width: "90px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${r.cells[6].data}</span>`) },
+      { name: "七日年化", width: "90px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-num">${r.cells[7].data}%</span>`) },
+      { name: "净值日期", width: "100px" },
+    ],
+    data: rows,
+    sort: true,
+    search: { enabled: true, placeholder: "搜索活期宝..." },
+    pagination: { enabled: true, limit: 15 },
+    language: {
+      search: { placeholder: "搜索活期宝..." },
+      pagination: { showing: "显示", to: "至", of: "共", results: () => "条" }
+    },
+  }).render(document.getElementById("hqbTable"));
+}
+
+function h(s) { return s.replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+async function doSync() {
+  const btn = document.getElementById("btnSync");
+  const bar = document.getElementById("progressBar");
+  const fill = document.getElementById("progressFill");
+  const status = document.getElementById("statusText");
+  const stepsDone = {};
+
+  btn.classList.add("syncing");
+  btn.disabled = true;
+  bar.classList.add("active");
+  fill.style.width = "0%";
+  status.textContent = "";
+
+  try {
+    const res = await fetch("/api/sync", { method: "POST" });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const msg = JSON.parse(line);
+          if (msg.step === "error") { status.textContent = "错误: " + msg.text; return; }
+          if (msg.step === "done") { status.textContent = "同步完成"; fill.style.width = "100%"; return; }
+          stepsDone[msg.step] = true;
+          fill.style.width = (Object.keys(stepsDone).length / 5 * 100) + "%";
+          status.textContent = msg.text;
+        } catch {}
+      }
+    }
+
+    await loadCache();
+  } catch (err) {
+    status.textContent = "同步失败: " + err.message;
+  } finally {
+    btn.classList.remove("syncing");
+    btn.disabled = false;
+    setTimeout(() => { bar.classList.remove("active"); status.textContent = ""; }, 2000);
+  }
+}
+
+loadCache().catch(() => {});
+</script>
+</body>
+</html>
