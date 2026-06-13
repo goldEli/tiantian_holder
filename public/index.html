@@ -187,65 +187,54 @@ function renderFundTable(data) {
     return;
   }
 
+  // 8-column data array: all numeric where applicable for correct sorting
   const rows = funds.map((f) => [
-    gridjs.html(`<span class="cell-name">${h(f.fundName)}</span><span class="tag tag-fund">基金</span>`),
-    h(f.fundCode),
+    f.fundName,
+    f.fundCode,
     moneyVal(f.assetValue),
     moneyVal(f.holdProfit),
+    parseFloat(String(f.holdProfitRate).replace("%", "")) || 0,
     moneyVal(f.constantProfit),
+    parseFloat(String(f.constantProfitRate).replace("%", "")) || 0,
     moneyVal(f.dailyProfit),
   ]);
 
   fundGrid = new gridjs.Grid({
     columns: [
-      { name: "基金名称", width: "280px" },
+      { name: "基金名称", width: "280px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-name">${h(r.cells[0].data)}</span><span class="tag tag-fund">基金</span>`) },
       { name: "代码", width: "90px",
         formatter: (_, r) => gridjs.html(`<span class="cell-code">${h(r.cells[1].data)}</span>`) },
       { name: "持有金额", width: "120px",
         formatter: (_, r) => gridjs.html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`) },
       { name: "持仓收益", width: "120px",
-        formatter: (_, r) => {
-          const v = fmtMoney(funds[r.cells[1].data ? 0 : 0].holdProfit); // use index from row
-          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
-          const fv = funds[idx] || funds[0];
-          return gridjs.html(`<span class="${numClass(fv.holdProfit)}">${fmtMoney(fv.holdProfit)}</span>`);
-        } },
+        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[3].data)}">${fmtMoney(r.cells[3].data)}</span>`) },
       { name: "持仓收益率", width: "100px",
         formatter: (_, r) => {
-          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
-          const fv = funds[Math.max(0, idx)];
-          return gridjs.html(`<span class="${pctClass(fv.holdProfitRate)}">${fv.holdProfitRate}</span>`);
+          const v = r.cells[4].data;
+          const raw = funds.find(f => f.fundCode === r.cells[1].data);
+          const pct = raw ? raw.holdProfitRate : "--";
+          return gridjs.html(`<span class="${pctClass(pct)}">${pct}</span>`);
         } },
       { name: "持有收益", width: "120px",
-        formatter: (_, r) => {
-          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
-          const fv = funds[Math.max(0, idx)];
-          return gridjs.html(`<span class="${numClass(fv.constantProfit)}">${fmtMoney(fv.constantProfit)}</span>`);
-        } },
+        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[5].data)}">${fmtMoney(r.cells[5].data)}</span>`) },
       { name: "持有收益率", width: "100px",
         formatter: (_, r) => {
-          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
-          const fv = funds[Math.max(0, idx)];
-          return gridjs.html(`<span class="${pctClass(fv.constantProfitRate)}">${fv.constantProfitRate}</span>`);
+          const raw = funds.find(f => f.fundCode === r.cells[1].data);
+          const pct = raw ? raw.constantProfitRate : "--";
+          return gridjs.html(`<span class="${pctClass(pct)}">${pct}</span>`);
         } },
       { name: "日收益", width: "100px",
-        formatter: (_, r) => {
-          const idx = rows.findIndex(row => row[1] === r.cells[1].data);
-          const fv = funds[Math.max(0, idx)];
-          return gridjs.html(`<span class="${numClass(fv.dailyProfit)}">${dailyFmt(fv.dailyProfit)}</span>`);
-        } },
+        formatter: (_, r) => gridjs.html(`<span class="${numClass(r.cells[7].data)}">${dailyFmt(r.cells[7].data)}</span>`) },
     ],
     data: rows,
     sort: true,
     search: { enabled: true, placeholder: "搜索基金..." },
-    pagination: { enabled: true, limit: 30 },
+    pagination: { enabled: true, limit: 100 },
     language: {
       search: { placeholder: "搜索基金..." },
       pagination: { showing: "显示", to: "至", of: "共", results: () => "条" }
     },
-    className: {
-      td: "gridjs-td-align-right",
-    }
   }).render(document.getElementById("fundTable"));
 }
 
@@ -262,7 +251,7 @@ function renderHqbTable(data) {
   document.getElementById("hqbCount").textContent = `${hqbData.totalCount} 只`;
 
   const rows = hqbData.holds.map((h) => [
-    gridjs.html(`<span class="cell-name">${h(h.fundName)}</span><span class="tag tag-hqb">活期宝</span>`),
+    h.fundName,
     h.fundCode,
     parseFloat(h.assetValue),
     parseFloat(h.availableVol),
@@ -275,7 +264,8 @@ function renderHqbTable(data) {
 
   hqbGrid = new gridjs.Grid({
     columns: [
-      { name: "基金名称", width: "250px" },
+      { name: "基金名称", width: "250px",
+        formatter: (_, r) => gridjs.html(`<span class="cell-name">${h(r.cells[0].data)}</span><span class="tag tag-hqb">活期宝</span>`) },
       { name: "代码", width: "90px",
         formatter: (_, r) => gridjs.html(`<span class="cell-code">${h(r.cells[1].data)}</span>`) },
       { name: "总份额", width: "120px",
@@ -295,7 +285,7 @@ function renderHqbTable(data) {
     data: rows,
     sort: true,
     search: { enabled: true, placeholder: "搜索活期宝..." },
-    pagination: { enabled: true, limit: 15 },
+    pagination: { enabled: true, limit: 100 },
     language: {
       search: { placeholder: "搜索活期宝..." },
       pagination: { showing: "显示", to: "至", of: "共", results: () => "条" }
