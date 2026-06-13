@@ -47,24 +47,17 @@ function runTtskill(skillId, action, body = "{}") {
   });
 }
 
-async function fetchFundRanks(fundCodes, concurrency = 5) {
+async function fetchFundRanks(fundCodes) {
   const ranks = {};
-  const batch = [...fundCodes];
-  while (batch.length) {
-    const chunk = batch.splice(0, concurrency);
-    const results = await Promise.allSettled(
-      chunk.map((code) => runTtskill("TTFUND_BASE_INFOS", "query", JSON.stringify({ fcode: code })))
-    );
-    for (let i = 0; i < chunk.length; i++) {
-      const r = results[i];
-      if (r.status === "fulfilled" && r.value) {
-        const pi = r.value.expansion?.comprehensive_info?.period_increase;
-        if (pi) {
-          const month = pi.find((p) => p.title === "Y");
-          if (month && month.rank && month.sc) {
-            ranks[chunk[i]] = { rank: month.rank, sc: month.sc };
-          }
-        }
+  const CHUNK = 40;
+  for (let i = 0; i < fundCodes.length; i += CHUNK) {
+    const codes = fundCodes.slice(i, i + CHUNK).join(",");
+    const body = JSON.stringify({ fcode: codes, pageNum: CHUNK, pageIndex: 1, rankSy: 1 });
+    const result = await runTtskill("TTFUND_CONDITION_SELECT", "query", body);
+    const data = result?.Data || [];
+    for (const d of data) {
+      if (d.fundCode && d.sylRank_y && d.sylNum_y) {
+        ranks[d.fundCode] = { rank: String(d.sylRank_y), sc: String(d.sylNum_y) };
       }
     }
   }
