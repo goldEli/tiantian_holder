@@ -71,4 +71,26 @@ test.describe("天天基金持仓 E2E", () => {
 
     await expect.poll(readFundRanks, { timeout: 5000 }).toEqual(["10/100", "30/100", "50/100", "--"]);
   });
+
+  test("主题切换：跟随系统 → 浅色 → 深色 → 跟随系统", async ({ page }) => {
+    await page.goto("/");
+    const btn = page.getByRole("button", { name: "切换主题" });
+    await expect(btn).toContainText("跟随系统");
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+
+    await btn.click();
+    await expect(btn).toContainText("浅色");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+    await btn.click();
+    await expect(btn).toContainText("深色");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "切换主题" })).toContainText("深色");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    await page.getByRole("button", { name: "切换主题" }).click();
+    await expect(page.getByRole("button", { name: "切换主题" })).toContainText("跟随系统");
+  });
 });
