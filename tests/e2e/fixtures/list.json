@@ -12,10 +12,19 @@
     "ptype": "fund",
     "fundCode": "002",
     "fundName": "测试基金B",
-    "assetValue": "5000.00",
+    "assetValue": "3000.00",
     "constantProfit": "-100.00",
     "constantProfitRate": "-2.00%",
     "dailyProfit": "-5.50"
+  },
+  {
+    "ptype": "fund",
+    "fundCode": "003",
+    "fundName": "测试基金C",
+    "assetValue": "1000.00",
+    "constantProfit": "20.00",
+    "constantProfitRate": "1.00%",
+    "dailyProfit": "0.10"
   },
   {
     "ptype": "fund",

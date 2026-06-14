@@ -19,7 +19,7 @@ test.describe("天天基金持仓 E2E", () => {
     await expect(page.getByText("测试基金B")).toBeVisible();
     await expect(page.getByText("余额宝")).toBeVisible();
 
-    await expect(page.locator(".badge").first()).toContainText("3 只");
+    await expect(page.locator(".badge").first()).toContainText("4 只");
 
     await page.reload();
     await expect(page.getByText(/上次同步:/)).toBeVisible();
@@ -44,5 +44,31 @@ test.describe("天天基金持仓 E2E", () => {
 
     await expect(page.getByText("10/100")).toBeVisible();
     await expect(page.getByText("30/100")).toBeVisible();
+  });
+
+  test("近1月排名按百分比升序排序", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /同步数据/ }).click();
+    await expect(page.getByText("同步完成")).toBeVisible({ timeout: 15_000 });
+
+    const readFundRanks = async () =>
+      page.evaluate(() => {
+        const grids = Array.from(document.querySelectorAll(".gridjs"));
+        const fundGrid = grids[0];
+        return Array.from(
+          fundGrid.querySelectorAll("tbody tr td:nth-child(6)"),
+        ).map((e) => e.textContent.trim());
+      });
+
+    expect(await readFundRanks()).toEqual(["50/100", "10/100", "30/100", "--"]);
+
+    await page
+      .locator(".gridjs")
+      .first()
+      .locator('button[aria-label^="Sort column"]')
+      .nth(5)
+      .click();
+
+    await expect.poll(readFundRanks, { timeout: 5000 }).toEqual(["10/100", "30/100", "50/100", "--"]);
   });
 });

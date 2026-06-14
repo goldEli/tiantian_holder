@@ -16,6 +16,14 @@ function rankFmt(rank, sc) {
   return `${rank}/${sc}`;
 }
 
+export function rankPct(rank, sc) {
+  if (!rank || !sc) return 9999;
+  const rn = parseInt(rank);
+  const sn = parseInt(sc);
+  if (!Number.isFinite(rn) || !Number.isFinite(sn) || sn === 0) return 9999;
+  return rn / sn;
+}
+
 export default function FundTable({ list, ranks }) {
   const funds = (list || []).filter((f) => f.ptype === "fund");
 
@@ -32,7 +40,7 @@ export default function FundTable({ list, ranks }) {
       moneyVal(f.assetValue),
       moneyVal(f.constantProfit),
       f.constantProfitRate,
-      `${rankClass(rk, sc)}|${rankFmt(rk, sc)}`,
+      rankPct(rk, sc),
       moneyVal(f.dailyProfit),
     ];
   });
@@ -72,18 +80,12 @@ export default function FundTable({ list, ranks }) {
         {
           name: "近1月排名",
           width: "100px",
-          sort: {
-            compare: (a, b) => {
-              const pa = a.split("|")[1];
-              const pb = b.split("|")[1];
-              const va = pa === "--" ? Infinity : parseInt(pa.split("/")[0]) / parseInt(pa.split("/")[1]);
-              const vb = pb === "--" ? Infinity : parseInt(pb.split("/")[0]) / parseInt(pb.split("/")[1]);
-              return va - vb;
-            },
-          },
-          formatter: (cell) => {
-            const [cls, text] = String(cell).split("|");
-            return html(`<span class="${cls}">${text}</span>`);
+          sort: true,
+          formatter: (cell, row) => {
+            const code = row.cells[1].data;
+            const rk = ranks?.[code]?.rank || null;
+            const sc = ranks?.[code]?.sc || null;
+            return html(`<span class="${rankClass(rk, sc)}" data-pct="${cell}">${rankFmt(rk, sc)}</span>`);
           },
         },
         {
@@ -94,7 +96,11 @@ export default function FundTable({ list, ranks }) {
       ]}
       data={rows}
       sort={true}
-      search={{ enabled: true, placeholder: "搜索基金..." }}
+      search={{
+        enabled: true,
+        placeholder: "搜索基金...",
+        selector: (cell, _ri, ci) => (ci === 0 || ci === 1 ? String(cell) : ""),
+      }}
       pagination={{ enabled: true, limit: 100 }}
       language={{
         search: { placeholder: "搜索基金..." },

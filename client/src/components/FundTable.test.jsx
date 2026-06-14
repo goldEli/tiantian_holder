@@ -1,6 +1,35 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import FundTable from './FundTable';
+import FundTable, { rankPct } from './FundTable';
+
+describe('rankPct', () => {
+  it('returns rank/sc as a fraction', () => {
+    expect(rankPct('10', '100')).toBeCloseTo(0.1);
+    expect(rankPct('50', '100')).toBeCloseTo(0.5);
+    expect(rankPct('1', '10')).toBeCloseTo(0.1);
+  });
+  it('returns sentinel 9999 for missing or malformed inputs (sortable to end)', () => {
+    expect(rankPct(null, null)).toBe(9999);
+    expect(rankPct('10', null)).toBe(9999);
+    expect(rankPct(undefined, undefined)).toBe(9999);
+    expect(rankPct('abc', 'def')).toBe(9999);
+    expect(rankPct('10', '0')).toBe(9999);
+  });
+  it('produces sortable values where smaller means better rank', () => {
+    const cells = [
+      rankPct('50', '100'),
+      rankPct('10', '100'),
+      rankPct(null, null),
+      rankPct('80', '100'),
+      rankPct('2', '50'),
+    ];
+    const sorted = [...cells].sort((a, b) => a - b);
+    expect(sorted).toEqual([0.04, 0.1, 0.5, 0.8, 9999]);
+  });
+  it('1/10 ranks better than 5/100', () => {
+    expect(rankPct('1', '10')).toBeGreaterThan(rankPct('5', '100'));
+  });
+});
 
 describe('FundTable', () => {
   it('shows empty state when no fund holdings', () => {
