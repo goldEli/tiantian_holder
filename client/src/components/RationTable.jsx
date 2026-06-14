@@ -3,11 +3,15 @@ import { html } from "gridjs";
 import "gridjs/dist/theme/mermaid.css";
 import { fmtMoney, escHtml } from "../utils";
 
+function isNil(v) {
+  return v == null || v === "null" || v === "";
+}
+
 function amountText(it) {
-  if (it.amountMin && it.amountMax) {
+  if (!isNil(it.amountMin) && !isNil(it.amountMax)) {
     return `${it.amountMin}～${it.amountMax}`;
   }
-  return it.amount || "--";
+  return !isNil(it.amount) ? it.amount : "--";
 }
 
 function profitClass(v) {
