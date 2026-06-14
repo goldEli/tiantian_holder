@@ -29,9 +29,8 @@ export function createApp({
       if (existsSync(cacheFile)) {
         const cached = JSON.parse(await readFile(cacheFile, "utf-8"));
         const age = now() - cached.ts;
-        if (age < cacheTtlMs) {
-          return res.json({ ...cached, cached: true, age_sec: Math.floor(age / 1000) });
-        }
+        const fresh = age < cacheTtlMs;
+        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
       }
       res.json({ cached: false, empty: true });
     } catch {

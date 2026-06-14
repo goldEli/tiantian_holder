@@ -36,12 +36,16 @@ describe("GET /api/holdings", () => {
     expect(res.body.total).toEqual({ total: "100" });
   });
 
-  it("treats stale cache as empty", async () => {
-    writeFileSync(cacheFile, JSON.stringify({ ts: 1000 }));
+  it("treats stale cache as not-fresh but still returns data", async () => {
+    const cached = { ts: 1000, total: { total: "100" }, list: [] };
+    writeFileSync(cacheFile, JSON.stringify(cached));
     const now = () => 1000 + 10 * 60_000;
     const app = createApp({ runTtskill: vi.fn(), cacheFile, now });
     const res = await request(app).get("/api/holdings");
-    expect(res.body).toEqual({ cached: false, empty: true });
+    expect(res.body.cached).toBe(false);
+    expect(res.body.age_sec).toBe(600);
+    expect(res.body.total).toEqual({ total: "100" });
+    expect(res.body.empty).toBeUndefined();
   });
 
   it("returns empty when cache file is corrupt", async () => {

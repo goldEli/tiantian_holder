@@ -23,10 +23,8 @@ function App() {
   const funds = (data?.list || []).filter((f) => f.ptype === "fund");
   const hqbCount = data?.hqb?.totalCount || 0;
   const isFresh = data?.cached;
-  const timestamp = data
-    ? isFresh
-      ? `上次同步: ${new Date(data.ts).toLocaleString("zh-CN")} (${data.age_sec}秒前)`
-      : "尚未同步"
+  const timestamp = data?.ts
+    ? `上次同步: ${new Date(data.ts).toLocaleString("zh-CN")} (${data.age_sec}秒前${isFresh ? "" : "，已过期"})`
     : "尚未同步";
 
   return (
