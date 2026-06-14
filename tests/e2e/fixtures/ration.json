@@ -1,0 +1,49 @@
+{
+  "success": true,
+  "action": "plan_list",
+  "plan_list_result": {
+    "count": 2,
+    "consecutiveDays": 60,
+    "monthlyAmount": "1000",
+    "plans": [
+      {
+        "bizName": "基金定投",
+        "planId": "ration-plan-001",
+        "productCode": "001",
+        "productName": "沪深300指数A",
+        "amount": "500",
+        "amountMin": null,
+        "amountMax": null,
+        "successTimes": 12,
+        "cumulativeAmount": "6000",
+        "periodType": "每月",
+        "nextDeductDate": "2026-07-15",
+        "planType": "普通定投",
+        "profit": "180.50",
+        "profitRate": "3.01",
+        "strategyName": "",
+        "bankInfo": "招商银行(0001)",
+        "createTime": "2025-06-15"
+      },
+      {
+        "bizName": "基金定投",
+        "planId": "ration-plan-002",
+        "productCode": "002",
+        "productName": "中证500指数A",
+        "amount": "500",
+        "amountMin": null,
+        "amountMax": null,
+        "successTimes": 8,
+        "cumulativeAmount": "4000",
+        "periodType": "每周",
+        "nextDeductDate": "2026-06-20",
+        "planType": "慧定投",
+        "profit": "-50.20",
+        "profitRate": "-1.26",
+        "strategyName": "均线策略",
+        "bankInfo": "招商银行(0001)",
+        "createTime": "2025-10-01"
+      }
+    ]
+  }
+}

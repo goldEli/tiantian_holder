@@ -8,11 +8,13 @@ import { createApp } from "../../src/app.js";
 let tmp;
 let cacheFile;
 let recommendCacheFile;
+let rationCacheFile;
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "tt-"));
   cacheFile = path.join(tmp, "cache.json");
   recommendCacheFile = path.join(tmp, "recommend.json");
+  rationCacheFile = path.join(tmp, "ration.json");
 });
 
 afterEach(() => {
@@ -201,6 +203,115 @@ describe("POST /api/recommend/sync", () => {
   it("returns 500 when recommendCacheFile not configured", async () => {
     const app = createApp({ runTtskill: vi.fn(), cacheFile });
     const res = await request(app).post("/api/recommend/sync");
+    expect(res.status).toBe(500);
+  });
+});
+
+describe("GET /api/ration", () => {
+  it("returns empty + states catalog when cache file missing", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, rationCacheFile });
+    const res = await request(app).get("/api/ration");
+    expect(res.status).toBe(200);
+    expect(res.body.empty).toBe(true);
+    expect(res.body.cached).toBe(false);
+    expect(Array.isArray(res.body.states)).toBe(true);
+    expect(res.body.states.map((s) => s.id)).toEqual(["active", "paused", "terminated"]);
+  });
+
+  it("returns cached ration data when fresh", async () => {
+    const cached = {
+      ts: 1000,
+      totals: { count: 2, consecutiveDays: 30, monthlyAmount: "500" },
+      states: [{ id: "active" }],
+      byState: { active: [{ planId: "p1", productCode: "001" }], paused: [], terminated: [] },
+    };
+    writeFileSync(rationCacheFile, JSON.stringify(cached));
+    const now = () => 1000 + 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, rationCacheFile, now });
+    const res = await request(app).get("/api/ration");
+    expect(res.body.cached).toBe(true);
+    expect(res.body.age_sec).toBe(60);
+    expect(res.body.byState.active[0].planId).toBe("p1");
+  });
+
+  it("treats stale cache as not-fresh but still returns data", async () => {
+    const cached = { ts: 1000, byState: { active: [], paused: [], terminated: [] } };
+    writeFileSync(rationCacheFile, JSON.stringify(cached));
+    const now = () => 1000 + 13 * 60 * 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, rationCacheFile, now });
+    const res = await request(app).get("/api/ration");
+    expect(res.body.cached).toBe(false);
+    expect(res.body.empty).toBeUndefined();
+  });
+});
+
+describe("POST /api/ration/sync", () => {
+  it("streams one step per state and writes cache on success", async () => {
+    const runTtskill = vi.fn(async (_skill, _action, bodyStr) => {
+      const { body } = JSON.parse(bodyStr);
+      if (body.planStates === 0) {
+        return {
+          success: true,
+          plan_list_result: {
+            count: 1,
+            consecutiveDays: 10,
+            monthlyAmount: "500",
+            plans: [
+              {
+                bizName: "基金定投",
+                planId: "p1",
+                productCode: "001",
+                productName: "测试基金",
+                amount: "500",
+                successTimes: 5,
+                cumulativeAmount: "2500",
+                periodType: "每月",
+                nextDeductDate: "2026-07-01",
+                planType: "普通定投",
+                profit: "20",
+                profitRate: "0.5",
+                bankInfo: "招商(0001)",
+              },
+            ],
+          },
+        };
+      }
+      return { success: true, plan_list_result: { count: 0, plans: [] } };
+    });
+    const app = createApp({
+      runTtskill,
+      cacheFile,
+      rationCacheFile,
+      now: () => 8888,
+    });
+    const res = await request(app).post("/api/ration/sync");
+    expect(res.status).toBe(200);
+    const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
+    const steps = lines.map((l) => l.step);
+    expect(steps).toEqual(["active", "paused", "terminated", "done"]);
+    expect(lines.at(-1).status).toBe("ok");
+
+    const cached = JSON.parse(readFileSync(rationCacheFile, "utf-8"));
+    expect(cached.ts).toBe(8888);
+    expect(cached.totals.consecutiveDays).toBe(10);
+    expect(cached.byState.active).toHaveLength(1);
+    expect(cached.byState.active[0].planId).toBe("p1");
+  });
+
+  it("emits error step when ttskill throws", async () => {
+    const runTtskill = vi.fn(async () => {
+      throw new Error("ration-fail");
+    });
+    const app = createApp({ runTtskill, cacheFile, rationCacheFile });
+    const res = await request(app).post("/api/ration/sync");
+    const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
+    expect(lines.at(-1)).toMatchObject({ step: "error", status: "error", text: "ration-fail" });
+    expect(existsSync(rationCacheFile)).toBe(false);
+  });
+
+  it("returns 500 when rationCacheFile not configured", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile });
+    const res = await request(app).post("/api/ration/sync");
     expect(res.status).toBe(500);
   });
 });

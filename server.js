@@ -9,6 +9,7 @@ const app = createApp({
   runTtskill: createTtskillRunner(),
   cacheFile: path.join(__dirname, "cache.json"),
   recommendCacheFile: path.join(__dirname, "recommend.cache.json"),
+  rationCacheFile: path.join(__dirname, "ration.cache.json"),
   clientDist: path.join(__dirname, "client", "dist"),
   publicDir: path.join(__dirname, "public"),
 });

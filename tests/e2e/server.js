@@ -11,6 +11,8 @@ function loadFixture(name) {
   return JSON.parse(readFileSync(path.join(fixturesDir, name), "utf-8"));
 }
 
+const rationFixture = loadFixture("ration.json");
+
 const fixtures = {
   ACCOUNT_HOLDING: {
     holding_total: { holding_total_result: loadFixture("total.json") },
@@ -22,15 +24,30 @@ const fixtures = {
   TTFUND_CONDITION_SELECT: {
     query: { Data: loadFixture("ranks.json") },
   },
+  RATION_PLAN: {
+    plan_list(skill, action, bodyStr) {
+      const body = bodyStr ? JSON.parse(bodyStr) : {};
+      const planStates = body?.body?.planStates ?? 0;
+      if (planStates === 0) return rationFixture;
+      return {
+        success: true,
+        action: "plan_list",
+        plan_list_result: { count: 0, consecutiveDays: 0, monthlyAmount: "0", plans: [] },
+      };
+    },
+  },
 };
 
-async function fakeRunTtskill(skill, action) {
+async function fakeRunTtskill(skill, action, bodyStr) {
   await new Promise((r) => setTimeout(r, 50));
-  return fixtures[skill][action];
+  const entry = fixtures[skill]?.[action];
+  if (typeof entry === "function") return entry(skill, action, bodyStr);
+  return entry;
 }
 
 const cacheDir = mkdtempSync(path.join(tmpdir(), "tt-e2e-"));
 const cacheFile = path.join(cacheDir, "cache.json");
+const rationCacheFile = path.join(cacheDir, "ration.json");
 
 if (process.env.E2E_SEED_CACHE === "1") {
   const seed = {
@@ -48,6 +65,7 @@ if (process.env.E2E_SEED_CACHE === "1") {
 const app = createApp({
   runTtskill: fakeRunTtskill,
   cacheFile,
+  rationCacheFile,
   clientDist: path.join(__dirname, "..", "..", "client", "dist"),
 });
 

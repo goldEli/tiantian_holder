@@ -4,16 +4,19 @@ import path from "node:path";
 import express from "express";
 import { fetchFundRanks, extractFundCodes } from "./ranks.js";
 import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.js";
+import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
 
 export function createApp({
   runTtskill,
   cacheFile,
   recommendCacheFile,
+  rationCacheFile,
   clientDist,
   publicDir,
   cacheTtlMs = 300_000,
   recommendTtlMs = 12 * 60 * 60_000,
   recommendTopN = 20,
+  rationTtlMs = 12 * 60 * 60_000,
   now = Date.now,
 } = {}) {
   if (!runTtskill) throw new Error("runTtskill is required");
@@ -121,6 +124,43 @@ export function createApp({
       const result = { ts: now(), topN: recommendTopN, periods: RECOMMEND_PERIODS, byPeriod };
       await writeFile(recommendCacheFile, JSON.stringify(result, null, 2), "utf-8");
       send({ step: "done", status: "ok", text: "推荐数据同步完成" });
+    } catch (err) {
+      send({ step: "error", status: "error", text: err.message });
+    }
+    res.end();
+  });
+
+  app.get("/api/ration", async (_req, res) => {
+    try {
+      if (rationCacheFile && existsSync(rationCacheFile)) {
+        const cached = JSON.parse(await readFile(rationCacheFile, "utf-8"));
+        const age = now() - cached.ts;
+        const fresh = age < rationTtlMs;
+        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
+      }
+      res.json({ cached: false, empty: true, states: RATION_STATES });
+    } catch {
+      res.json({ cached: false, empty: true, states: RATION_STATES });
+    }
+  });
+
+  app.post("/api/ration/sync", async (_req, res) => {
+    if (!rationCacheFile) {
+      return res.status(500).json({ error: "rationCacheFile not configured" });
+    }
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Transfer-Encoding", "chunked");
+    res.flushHeaders();
+
+    const send = (msg) => res.write(JSON.stringify(msg) + "\n");
+
+    try {
+      const { byState, totals } = await fetchRationPlans(runTtskill, {
+        onState: (s) => send({ step: s.id, status: "running", text: `正在获取${s.label}定投计划...` }),
+      });
+      const result = { ts: now(), states: RATION_STATES, totals, byState };
+      await writeFile(rationCacheFile, JSON.stringify(result, null, 2), "utf-8");
+      send({ step: "done", status: "ok", text: "定投数据同步完成" });
     } catch (err) {
       send({ step: "error", status: "error", text: err.message });
     }

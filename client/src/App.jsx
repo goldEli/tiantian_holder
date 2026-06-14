@@ -3,6 +3,7 @@ import Summary from "./components/Summary";
 import FundTable from "./components/FundTable";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
+import RationSection from "./components/RationSection";
 import ThemeToggle from "./components/ThemeToggle";
 import { useSync } from "./hooks/useSync";
 import "./App.css";
@@ -62,6 +63,8 @@ function App() {
       <div className="table-wrap">{data && <HqbTable hqb={data.hqb} />}</div>
 
       <RecommendSection />
+
+      <RationSection />
 
       <div className="timestamp">{timestamp}</div>
     </div>
