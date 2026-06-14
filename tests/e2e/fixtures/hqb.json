@@ -1,0 +1,16 @@
+{
+  "totalCount": 1,
+  "holds": [
+    {
+      "fundName": "余额宝",
+      "fundCode": "000198",
+      "assetValue": "2000.00",
+      "availableVol": "1800.00",
+      "currentRealBalance": "2000.00",
+      "unpaidProfit": "0.50",
+      "unitAccrual": "0.6543",
+      "annual7D": "2.150",
+      "navDate": "2026-06-13"
+    }
+  ]
+}

@@ -23,16 +23,19 @@ export default function FundTable({ list, ranks }) {
     return <div className="empty-state">暂无基金持仓</div>;
   }
 
-  const rows = funds.map((f) => [
-    f.fundName,
-    f.fundCode,
-    moneyVal(f.assetValue),
-    moneyVal(f.constantProfit),
-    parseFloat(String(f.constantProfitRate).replace("%", "")) || 0,
-    moneyVal(f.dailyProfit),
-    ranks?.[f.fundCode]?.rank || null,
-    ranks?.[f.fundCode]?.sc || null,
-  ]);
+  const rows = funds.map((f) => {
+    const rk = ranks?.[f.fundCode]?.rank || null;
+    const sc = ranks?.[f.fundCode]?.sc || null;
+    return [
+      f.fundName,
+      f.fundCode,
+      moneyVal(f.assetValue),
+      moneyVal(f.constantProfit),
+      f.constantProfitRate,
+      `${rankClass(rk, sc)}|${rankFmt(rk, sc)}`,
+      moneyVal(f.dailyProfit),
+    ];
+  });
 
   return (
     <Grid
@@ -40,48 +43,53 @@ export default function FundTable({ list, ranks }) {
         {
           name: "基金名称",
           width: "260px",
-          formatter: (_, r) =>
-            html(`<span class="cell-name">${escHtml(r.cells[0].data)}</span><span class="tag tag-fund">基金</span>`),
+          formatter: (cell) =>
+            html(`<span class="cell-name">${escHtml(cell)}</span><span class="tag tag-fund">基金</span>`),
         },
         {
           name: "代码",
           width: "90px",
-          formatter: (_, r) => html(`<span class="cell-code">${escHtml(r.cells[1].data)}</span>`),
+          formatter: (cell) => html(`<span class="cell-code">${escHtml(cell)}</span>`),
         },
         {
           name: "持有金额",
           width: "110px",
-          formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`),
+          formatter: (cell) => html(`<span class="cell-num">${fmtMoney(cell)}</span>`),
         },
         {
           name: "累计收益",
           width: "110px",
-          formatter: (_, r) =>
-            html(`<span class="${numClass(r.cells[3].data)}">${fmtMoney(r.cells[3].data)}</span>`),
+          formatter: (cell) => html(`<span class="${numClass(cell)}">${fmtMoney(cell)}</span>`),
         },
         {
           name: "累计收益率",
           width: "90px",
-          formatter: (_, r) => {
-            const raw = funds.find((f) => f.fundCode === r.cells[1].data);
-            const pct = raw ? raw.constantProfitRate : "--";
-            return html(`<span class="${pctClass(pct)}">${pct}</span>`);
+          sort: {
+            compare: (a, b) => parseFloat(String(a).replace("%", "")) - parseFloat(String(b).replace("%", "")),
           },
+          formatter: (cell) => html(`<span class="${pctClass(cell)}">${cell}</span>`),
         },
         {
           name: "近1月排名",
           width: "100px",
-          formatter: (_, r) => {
-            const rk = r.cells[6]?.data;
-            const sc = r.cells[7]?.data;
-            return html(`<span class="${rankClass(rk, sc)}">${rankFmt(rk, sc)}</span>`);
+          sort: {
+            compare: (a, b) => {
+              const pa = a.split("|")[1];
+              const pb = b.split("|")[1];
+              const va = pa === "--" ? Infinity : parseInt(pa.split("/")[0]) / parseInt(pa.split("/")[1]);
+              const vb = pb === "--" ? Infinity : parseInt(pb.split("/")[0]) / parseInt(pb.split("/")[1]);
+              return va - vb;
+            },
+          },
+          formatter: (cell) => {
+            const [cls, text] = String(cell).split("|");
+            return html(`<span class="${cls}">${text}</span>`);
           },
         },
         {
           name: "日收益",
           width: "100px",
-          formatter: (_, r) =>
-            html(`<span class="${numClass(r.cells[5].data)}">${dailyFmt(r.cells[5].data)}</span>`),
+          formatter: (cell) => html(`<span class="${numClass(cell)}">${dailyFmt(cell)}</span>`),
         },
       ]}
       data={rows}

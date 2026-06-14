@@ -1,0 +1,29 @@
+[
+  {
+    "ptype": "fund",
+    "fundCode": "001",
+    "fundName": "测试基金A",
+    "assetValue": "5000.00",
+    "constantProfit": "500.00",
+    "constantProfitRate": "10.00%",
+    "dailyProfit": "12.34"
+  },
+  {
+    "ptype": "fund",
+    "fundCode": "002",
+    "fundName": "测试基金B",
+    "assetValue": "5000.00",
+    "constantProfit": "-100.00",
+    "constantProfitRate": "-2.00%",
+    "dailyProfit": "-5.50"
+  },
+  {
+    "ptype": "fund",
+    "fundCode": "hqb",
+    "fundName": "活期宝聚合",
+    "assetValue": "2000.00",
+    "constantProfit": "10.00",
+    "constantProfitRate": "0.50%",
+    "dailyProfit": "0.30"
+  }
+]
