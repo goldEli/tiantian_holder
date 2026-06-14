@@ -41,9 +41,10 @@ client/src/**.test.* # 前端单元测试 (Vitest + RTL + jsdom)
 
 ### 关键设计
 
-- `src/app.js` 导出 `createApp({ runTtskill, cacheFile, ... })`，在测试里可注入伪 runner。
+- `src/app.js` 导出 `createApp({ runTtskill, cacheFile, recommendCacheFile, ... })`，在测试里可注入伪 runner。
 - `src/ttskill.js` 暴露 `createTtskillRunner({ spawnFn })`，便于 mock 子进程。
 - `src/ranks.js` 是纯函数，便于直接单元测试。
+- `src/recommend.js` 拉取近1周/近1月/近3月/近6月/近1年同类排名靠前的基金，写入 `recommend.cache.json`，提供 `GET /api/recommend`（带过期标记的缓存读取）和 `POST /api/recommend/sync`（流式同步）。
 - E2E 通过 `tests/e2e/server.js` 启动和生产相同的 app，但替换 `runTtskill` 为读取 `tests/e2e/fixtures/*.json` 的伪函数，避免依赖外部 CLI。
 
 ### 添加新测试

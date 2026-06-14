@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import Summary from "./components/Summary";
 import FundTable from "./components/FundTable";
 import HqbTable from "./components/HqbTable";
+import RecommendSection from "./components/RecommendSection";
 import ThemeToggle from "./components/ThemeToggle";
 import { useSync } from "./hooks/useSync";
 import "./App.css";
@@ -59,6 +60,8 @@ function App() {
         活期宝持仓明细 <span className="badge">{hqbCount} 只</span>
       </div>
       <div className="table-wrap">{data && <HqbTable hqb={data.hqb} />}</div>
+
+      <RecommendSection />
 
       <div className="timestamp">{timestamp}</div>
     </div>

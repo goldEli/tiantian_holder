@@ -7,10 +7,12 @@ import { createApp } from "../../src/app.js";
 
 let tmp;
 let cacheFile;
+let recommendCacheFile;
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "tt-"));
   cacheFile = path.join(tmp, "cache.json");
+  recommendCacheFile = path.join(tmp, "recommend.json");
 });
 
 afterEach(() => {
@@ -113,5 +115,92 @@ describe("POST /api/sync", () => {
     const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
     expect(lines.at(-1)).toMatchObject({ step: "error", status: "error", text: "boom" });
     expect(existsSync(cacheFile)).toBe(false);
+  });
+});
+
+describe("GET /api/recommend", () => {
+  it("returns empty + periods catalog when cache file missing", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, recommendCacheFile });
+    const res = await request(app).get("/api/recommend");
+    expect(res.status).toBe(200);
+    expect(res.body.empty).toBe(true);
+    expect(res.body.cached).toBe(false);
+    expect(Array.isArray(res.body.periods)).toBe(true);
+    expect(res.body.periods.map((p) => p.id)).toEqual(["w", "m", "q", "hy", "y"]);
+  });
+
+  it("returns cached recommend data when fresh", async () => {
+    const cached = { ts: 1000, topN: 20, periods: [{ id: "m" }], byPeriod: { m: [{ fundCode: "001" }] } };
+    writeFileSync(recommendCacheFile, JSON.stringify(cached));
+    const now = () => 1000 + 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, recommendCacheFile, now });
+    const res = await request(app).get("/api/recommend");
+    expect(res.body.cached).toBe(true);
+    expect(res.body.age_sec).toBe(60);
+    expect(res.body.byPeriod.m[0].fundCode).toBe("001");
+  });
+
+  it("treats stale cache as not-fresh but still returns data", async () => {
+    const cached = { ts: 1000, topN: 20, byPeriod: { m: [] } };
+    writeFileSync(recommendCacheFile, JSON.stringify(cached));
+    const now = () => 1000 + 13 * 60 * 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, recommendCacheFile, now });
+    const res = await request(app).get("/api/recommend");
+    expect(res.body.cached).toBe(false);
+    expect(res.body.empty).toBeUndefined();
+  });
+});
+
+describe("POST /api/recommend/sync", () => {
+  it("streams one step per period and writes cache on success", async () => {
+    const runTtskill = vi.fn(async () => ({
+      Data: [
+        {
+          fundCode: "001",
+          fundName: "测试基金",
+          company: "某基金",
+          riskLevel: "4",
+          fundLevel: "5",
+          monthSyl: "10",
+          info: { SYLRANK_M: "5", SYLFNUM_M: "100" },
+        },
+      ],
+    }));
+    const app = createApp({
+      runTtskill,
+      cacheFile,
+      recommendCacheFile,
+      now: () => 9999,
+      recommendTopN: 5,
+    });
+    const res = await request(app).post("/api/recommend/sync");
+    expect(res.status).toBe(200);
+    const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
+    const steps = lines.map((l) => l.step);
+    expect(steps).toEqual(["w", "m", "q", "hy", "y", "done"]);
+    expect(lines.at(-1).status).toBe("ok");
+
+    const cached = JSON.parse(readFileSync(recommendCacheFile, "utf-8"));
+    expect(cached.ts).toBe(9999);
+    expect(cached.topN).toBe(5);
+    expect(cached.byPeriod.m).toHaveLength(1);
+    expect(cached.byPeriod.m[0].fundCode).toBe("001");
+  });
+
+  it("emits error step when ttskill throws", async () => {
+    const runTtskill = vi.fn(async () => {
+      throw new Error("rec-fail");
+    });
+    const app = createApp({ runTtskill, cacheFile, recommendCacheFile });
+    const res = await request(app).post("/api/recommend/sync");
+    const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
+    expect(lines.at(-1)).toMatchObject({ step: "error", status: "error", text: "rec-fail" });
+    expect(existsSync(recommendCacheFile)).toBe(false);
+  });
+
+  it("returns 500 when recommendCacheFile not configured", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile });
+    const res = await request(app).post("/api/recommend/sync");
+    expect(res.status).toBe(500);
   });
 });

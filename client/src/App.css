@@ -141,3 +141,10 @@ h1 .spacer { flex: 1; }
 
 .empty-state { text-align: center; padding: 40px 20px; color: var(--fg-faint); }
 .timestamp { font-size: 12px; color: var(--fg-faint); margin-top: 24px; text-align: right; }
+
+.recommend-section { margin-top: 36px; }
+.recommend-section .section-title { margin-top: 0; }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.tab { padding: 8px 16px; font-size: 13px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--fg-muted); cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+.tab:hover { color: var(--fg); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }

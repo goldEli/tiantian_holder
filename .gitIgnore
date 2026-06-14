@@ -1,6 +1,7 @@
 /node_modules
 .claude
 cache.json
+recommend.cache.json
 /test-results
 /playwright-report
 /coverage
