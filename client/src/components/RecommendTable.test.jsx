@@ -8,7 +8,7 @@ describe('RecommendTable', () => {
     expect(screen.getByText('暂无近1月推荐数据')).toBeInTheDocument();
   });
 
-  it('renders a grid when items exist', () => {
+  it('renders a table when items exist', () => {
     const items = [
       {
         fundCode: '001',
@@ -22,6 +22,6 @@ describe('RecommendTable', () => {
       },
     ];
     const { container } = render(<RecommendTable items={items} periodLabel="近1月" />);
-    expect(container.querySelector('.gridjs')).toBeTruthy();
+    expect(container.querySelector('table')).toBeTruthy();
   });
 });

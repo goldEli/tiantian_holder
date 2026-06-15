@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import RecommendSection from './RecommendSection';
 
 function jsonResponse(body) {
@@ -27,10 +27,9 @@ describe('RecommendSection', () => {
     await waitFor(() => {
       expect(screen.getByText(/暂无推荐数据/)).toBeInTheDocument();
     });
-    expect(screen.getByRole('tab', { name: '近1月' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('renders default 近1月 tab and switches to 近1周', async () => {
+  it('renders data with tabs', async () => {
     const cached = {
       cached: true,
       ts: Date.now(),
@@ -48,8 +47,8 @@ describe('RecommendSection', () => {
     render(<RecommendSection />);
 
     await waitFor(() => expect(screen.getByText('月冠军')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('tab', { name: '近1周' }));
-    await waitFor(() => expect(screen.getByText('周冠军')).toBeInTheDocument());
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBe(2);
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
   });
 });

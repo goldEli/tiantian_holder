@@ -1,7 +1,5 @@
-import { Grid } from "gridjs-react";
-import { html } from "gridjs";
-import "gridjs/dist/theme/mermaid.css";
-import { fmtMoney, escHtml } from "../utils";
+import { fmtMoney } from "../utils";
+import DataTable from "./ui/data-table";
 
 function isNil(v) {
   return v == null || v === "null" || v === "";
@@ -9,16 +7,16 @@ function isNil(v) {
 
 function amountText(it) {
   if (!isNil(it.amountMin) && !isNil(it.amountMax)) {
-    return `${it.amountMin}～${it.amountMax}`;
+    return it.amountMin + "~" + it.amountMax;
   }
   return !isNil(it.amount) ? it.amount : "--";
 }
 
 function profitClass(v) {
-  if (v == null || v === "") return "cell-num";
+  if (v == null || v === "") return "";
   const n = parseFloat(v);
-  if (isNaN(n)) return "cell-num";
-  return n > 0 ? "cell-pos" : n < 0 ? "cell-neg" : "cell-num";
+  if (isNaN(n)) return "";
+  return n > 0 ? "text-profit" : n < 0 ? "text-loss" : "";
 }
 
 function profitFmt(v) {
@@ -36,16 +34,16 @@ function rateFmt(v) {
 }
 
 function rankClass(rank, sc) {
-  if (!rank || !sc) return "cell-rank";
-  const pct = parseInt(rank) / parseInt(sc) * 100;
-  if (pct <= 20) return "cell-rank-top";
-  if (pct <= 50) return "cell-rank-good";
-  return "cell-rank";
+  if (!rank || !sc) return "text-muted-foreground";
+  const pct = (parseInt(rank) / parseInt(sc)) * 100;
+  if (pct <= 20) return "text-profit font-semibold";
+  if (pct <= 50) return "text-primary";
+  return "text-muted-foreground";
 }
 
 function rankFmt(rank, sc) {
   if (!rank || !sc) return "--";
-  return `${rank}/${sc}`;
+  return rank + "/" + sc;
 }
 
 function rankPct(rank, sc) {
@@ -58,126 +56,121 @@ function rankPct(rank, sc) {
 
 export default function RationTable({ items, stateLabel, ranks }) {
   if (!items?.length) {
-    return <div className="empty-state">暂无{stateLabel}的定投计划</div>;
+    return <div className="py-12 text-center text-muted-foreground">{"暂无" + stateLabel + "的定投计划"}</div>;
   }
 
   const byPlanId = new Map(items.map((it) => [it.planId, it]));
 
-  const rows = items.map((it) => {
-    const rk = ranks?.[it.productCode]?.rank || null;
-    const sc = ranks?.[it.productCode]?.sc || null;
-    return [
-      it.productName,
-      it.productCode,
-      it.bizName || "--",
-      amountText(it),
-      it.periodType || "--",
-      parseInt(it.successTimes) || 0,
-      parseFloat(it.cumulativeAmount) || 0,
-      parseFloat(it.profit) || 0,
-      parseFloat(it.profitRate) || 0,
-      rankPct(rk, sc),
-      it.nextDeductDate || "--",
-      it.planType || "--",
-      it.planId,
-    ];
-  });
+  const columns = [
+    {
+      accessorKey: "productName",
+      header: "产品名称",
+      size: 220,
+      cell: ({ getValue }) => <span className="font-medium">{getValue()}</span>,
+    },
+    {
+      accessorKey: "productCode",
+      header: "产品代码",
+      size: 100,
+      cell: ({ getValue }) => (
+        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
+      ),
+    },
+    {
+      accessorKey: "bizName",
+      header: "业务类型",
+      size: 100,
+      cell: ({ getValue }) => (
+        <span className="inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+          {getValue() || "--"}
+        </span>
+      ),
+    },
+    {
+      id: "amount",
+      header: "定投金额",
+      size: 120,
+      accessorFn: (row) => amountText(row),
+    },
+    {
+      accessorKey: "periodType",
+      header: "周期",
+      size: 80,
+      cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
+    },
+    {
+      accessorKey: "successTimes",
+      header: "已成功期数",
+      size: 100,
+      accessorFn: (row) => parseInt(row.successTimes) || 0,
+      cell: ({ getValue }) => <span className="tabular-nums text-right block">{getValue()}</span>,
+    },
+    {
+      accessorKey: "cumulativeAmount",
+      header: "累计金额",
+      size: 120,
+      accessorFn: (row) => parseFloat(row.cumulativeAmount) || 0,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
+      ),
+    },
+    {
+      accessorKey: "profit",
+      header: "收益",
+      size: 100,
+      accessorFn: (row) => parseFloat(row.profit) || 0,
+      cell: ({ row }) => {
+        const it = byPlanId.get(row.original.planId);
+        return (
+          <span className={"tabular-nums text-right block " + profitClass(it?.profit)}>
+            {profitFmt(it?.profit)}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "profitRate",
+      header: "收益率",
+      size: 100,
+      accessorFn: (row) => parseFloat(row.profitRate) || 0,
+      cell: ({ row }) => {
+        const it = byPlanId.get(row.original.planId);
+        return (
+          <span className={"tabular-nums text-right block " + profitClass(it?.profitRate)}>
+            {rateFmt(it?.profitRate)}
+          </span>
+        );
+      },
+    },
+    {
+      id: "rank",
+      header: "近1月排名",
+      size: 100,
+      accessorFn: (row) => rankPct(ranks?.[row.productCode]?.rank, ranks?.[row.productCode]?.sc),
+      cell: ({ row }) => {
+        const code = row.original.productCode;
+        const rk = ranks?.[code]?.rank;
+        const sc = ranks?.[code]?.sc;
+        return (
+          <span className={"tabular-nums text-right block " + rankClass(rk, sc)}>
+            {rankFmt(rk, sc)}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "nextDeductDate",
+      header: "下次定投日期",
+      size: 120,
+      cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
+    },
+    {
+      accessorKey: "planType",
+      header: "计划类型",
+      size: 100,
+      cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
+    },
+  ];
 
-  return (
-    <Grid
-      columns={[
-        {
-          name: "产品名称",
-          width: "220px",
-          formatter: (cell) => html(`<span class="cell-name">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "产品代码",
-          width: "100px",
-          formatter: (cell) => html(`<span class="cell-code">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "业务类型",
-          width: "100px",
-          formatter: (cell) => html(`<span class="tag tag-fund">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "定投金额",
-          width: "120px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "周期",
-          width: "80px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "已成功期数",
-          width: "100px",
-          sort: true,
-          formatter: (cell) => html(`<span class="cell-num">${cell}</span>`),
-        },
-        {
-          name: "累计金额",
-          width: "120px",
-          sort: true,
-          formatter: (cell) => html(`<span class="cell-num">${fmtMoney(cell)}</span>`),
-        },
-        {
-          name: "收益",
-          width: "100px",
-          sort: true,
-          formatter: (cell, row) => {
-            const planId = row.cells[12].data;
-            const it = byPlanId.get(planId);
-            return html(`<span class="${profitClass(it?.profit)}">${profitFmt(it?.profit)}</span>`);
-          },
-        },
-        {
-          name: "收益率",
-          width: "100px",
-          sort: true,
-          formatter: (cell, row) => {
-            const planId = row.cells[12].data;
-            const it = byPlanId.get(planId);
-            return html(`<span class="${profitClass(it?.profitRate)}">${rateFmt(it?.profitRate)}</span>`);
-          },
-        },
-        {
-          name: "近1月排名",
-          width: "100px",
-          sort: true,
-          formatter: (cell, row) => {
-            const code = row.cells[1].data;
-            const rk = ranks?.[code]?.rank || null;
-            const sc = ranks?.[code]?.sc || null;
-            return html(`<span class="${rankClass(rk, sc)}" data-pct="${cell}">${rankFmt(rk, sc)}</span>`);
-          },
-        },
-        {
-          name: "下次定投日期",
-          width: "120px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "计划类型",
-          width: "100px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-        { name: "planId", hidden: true },
-      ]}
-      data={rows}
-      sort={true}
-      search={{
-        enabled: true,
-        placeholder: "搜索定投...",
-        selector: (cell, _ri, ci) => (ci === 0 || ci === 1 || ci === 2 ? String(cell) : ""),
-      }}
-      pagination={{ enabled: true, limit: 50 }}
-      language={{
-        search: { placeholder: "搜索定投..." },
-        pagination: { showing: "显示", to: "至", of: "共", results: () => "条" },
-      }}
-    />
-  );
+  return <DataTable columns={columns} data={items} searchPlaceholder="搜索定投..." pageSize={50} />;
 }

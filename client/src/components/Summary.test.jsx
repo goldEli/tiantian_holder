@@ -14,21 +14,25 @@ describe('Summary', () => {
       gold: '345.17',
     };
     const { container } = render(<Summary total={total} />);
-    expect(container.querySelectorAll('.card').length).toBe(7);
+    expect(container.querySelectorAll('[class*="rounded-xl"]').length).toBe(7);
     expect(screen.getByText('12,345.67')).toBeInTheDocument();
     expect(screen.getByText('总资产')).toBeInTheDocument();
     expect(screen.getByText('黄金资产')).toBeInTheDocument();
   });
 
-  it('marks zero values with value-zero class', () => {
+  it('marks zero values with text-muted-foreground class', () => {
     const { container } = render(<Summary total={{ total: '0', fund: '100' }} />);
-    const zeroCards = container.querySelectorAll('.value-zero');
-    expect(zeroCards.length).toBeGreaterThanOrEqual(1);
+    const boldElements = container.querySelectorAll('.text-muted-foreground');
+    const hasZeroWithMutedClass = Array.from(boldElements).some(
+      (el) => el.textContent === '0.00'
+    );
+    expect(hasZeroWithMutedClass).toBe(true);
   });
 
   it('renders -- when total is missing', () => {
     const { container } = render(<Summary total={null} />);
-    expect(container.querySelectorAll('.card').length).toBe(7);
-    expect(container.querySelectorAll('.value')[0].textContent).toBe('--');
+    expect(container.querySelectorAll('[class*="rounded-xl"]').length).toBe(7);
+    const boldElements = container.querySelectorAll('.text-xl');
+    expect(boldElements[0].textContent).toBe('--');
   });
 });

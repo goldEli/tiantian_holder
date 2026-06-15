@@ -42,7 +42,7 @@ describe('FundTable', () => {
     expect(screen.getByText('暂无基金持仓')).toBeInTheDocument();
   });
 
-  it('renders a Grid when funds exist', () => {
+  it('renders a table when funds exist', () => {
     const list = [
       {
         ptype: 'fund',
@@ -55,6 +55,6 @@ describe('FundTable', () => {
       },
     ];
     const { container } = render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100' } }} />);
-    expect(container.querySelector('.gridjs')).toBeTruthy();
+    expect(container.querySelector('table')).toBeTruthy();
   });
 });

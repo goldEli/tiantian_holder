@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import RecommendTable from "./RecommendTable";
+import { Button } from "./ui/button";
+import { Progress } from "./ui/progress";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { useRecommendSync } from "../hooks/useRecommendSync";
 
 const DEFAULT_PERIODS = [
@@ -30,54 +33,48 @@ export default function RecommendSection() {
   const periods = data?.periods?.length ? data.periods : DEFAULT_PERIODS;
   const isFresh = data?.cached;
   const timestamp = data?.ts
-    ? `推荐更新于: ${new Date(data.ts).toLocaleString("zh-CN")}${isFresh ? "" : "（已过期）"}`
+    ? "推荐更新于: " + new Date(data.ts).toLocaleString("zh-CN") + (isFresh ? "" : "(已过期)")
     : "推荐数据尚未同步";
 
   const activePeriod = periods.find((p) => p.id === activeTab) || periods[0];
   const items = data?.byPeriod?.[activePeriod?.id] || [];
 
   return (
-    <section className="recommend-section">
-      <div className="section-title">
-        基金推荐 <span className="badge">同类排名靠前</span>
+    <section className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">基金推荐</h2>
+          <p className="text-xs text-muted-foreground">同类排名靠前</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {syncing && <Progress value={progress} className="w-32" />}
+          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
+          <Button size="sm" onClick={doSync} disabled={syncing}>
+            {syncing ? "同步中..." : "同步推荐"}
+          </Button>
+        </div>
       </div>
 
-      <div className="toolbar">
-        <button className={`btn-sync ${syncing ? "syncing" : ""}`} disabled={syncing} onClick={doSync}>
-          <span className="spinner"></span>
-          <span className="btn-text">{syncing ? " 同步中..." : " 同步推荐"}</span>
-        </button>
-        {progress > 0 && (
-          <div className="progress-bar active">
-            <div className="fill" style={{ width: `${progress}%` }}></div>
-          </div>
-        )}
-        {statusText && <span className="status-text">{statusText}</span>}
-      </div>
-
-      <div className="tabs" role="tablist" aria-label="推荐时间维度">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList>
+          {periods.map((p) => (
+            <TabsTrigger key={p.id} value={p.id}>
+              {p.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {periods.map((p) => (
-          <button
-            key={p.id}
-            role="tab"
-            aria-selected={activeTab === p.id}
-            className={`tab ${activeTab === p.id ? "active" : ""}`}
-            onClick={() => setActiveTab(p.id)}
-          >
-            {p.label}
-          </button>
+          <TabsContent key={p.id} value={p.id}>
+            {data?.empty ? (
+              <div className="py-12 text-center text-muted-foreground">暂无推荐数据，点击「同步推荐」获取</div>
+            ) : (
+              <RecommendTable items={data?.byPeriod?.[p.id] || []} periodLabel={p.label} />
+            )}
+          </TabsContent>
         ))}
-      </div>
+      </Tabs>
 
-      <div className="table-wrap">
-        {data?.empty ? (
-          <div className="empty-state">暂无推荐数据，点击「同步推荐」获取</div>
-        ) : (
-          <RecommendTable items={items} periodLabel={activePeriod?.label || ""} />
-        )}
-      </div>
-
-      <div className="timestamp">{timestamp}</div>
+      <div className="text-right text-xs text-muted-foreground">{timestamp}</div>
     </section>
   );
 }

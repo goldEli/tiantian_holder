@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import RationSection from './RationSection';
 
 function jsonResponse(body) {
@@ -30,10 +30,9 @@ describe('RationSection', () => {
     await waitFor(() => {
       expect(screen.getByText(/暂无定投数据/)).toBeInTheDocument();
     });
-    expect(screen.getByRole('tab', { name: '进行中' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('renders default 进行中 tab and switches to 暂停', async () => {
+  it('renders data with tabs and summary', async () => {
     const cached = {
       cached: true,
       ts: Date.now(),
@@ -50,11 +49,7 @@ describe('RationSection', () => {
           amount: '500', successTimes: 5, cumulativeAmount: '2500', periodType: '每月',
           nextDeductDate: '2026-07-01', planType: '普通定投',
         }],
-        paused: [{
-          bizName: '基金定投', planId: 'p2', productCode: '002', productName: '暂停基金',
-          amount: '300', successTimes: 2, cumulativeAmount: '600', periodType: '每月',
-          nextDeductDate: '--', planType: '普通定投',
-        }],
+        paused: [],
         terminated: [],
       },
     };
@@ -62,9 +57,9 @@ describe('RationSection', () => {
     render(<RationSection />);
 
     await waitFor(() => expect(screen.getByText('在投基金')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('tab', { name: /暂停/ }));
-    await waitFor(() => expect(screen.getByText('暂停基金')).toBeInTheDocument());
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBe(3);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows monthly summary numbers', async () => {

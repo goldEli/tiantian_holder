@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
+import { Card } from "./ui/card";
+import { Button } from "./ui/button";
+import { Progress } from "./ui/progress";
 import { useIndexSync } from "../hooks/useIndexSync";
 
 export default function IndexSection() {
@@ -18,60 +21,65 @@ export default function IndexSection() {
 
   const isFresh = data?.cached;
   const timestamp = data?.ts
-    ? `指数更新于: ${new Date(data.ts).toLocaleString("zh-CN")}${isFresh ? "" : "（已过期）"}`
+    ? "指数更新于: " + new Date(data.ts).toLocaleString("zh-CN") + (isFresh ? "" : "(已过期)")
     : "指数数据尚未同步";
 
   return (
-    <section className="index-section">
-      <div className="section-title">
-        重要指数 <span className="badge">最近收盘</span>
-      </div>
-
-      <div className="toolbar">
-        <button className={`btn-sync ${syncing ? "syncing" : ""}`} disabled={syncing} onClick={doSync}>
-          <span className="spinner"></span>
-          <span className="btn-text">{syncing ? " 同步中..." : " 同步指数"}</span>
-        </button>
-        {progress > 0 && (
-          <div className="progress-bar active">
-            <div className="fill" style={{ width: `${progress}%` }}></div>
-          </div>
-        )}
-        {statusText && <span className="status-text">{statusText}</span>}
+    <section className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">重要指数</h2>
+          <p className="text-xs text-muted-foreground">最近收盘</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {syncing && <Progress value={progress} className="w-32" />}
+          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
+          <Button size="sm" onClick={doSync} disabled={syncing}>
+            {syncing ? "同步中..." : "同步指数"}
+          </Button>
+        </div>
       </div>
 
       {data?.groups ? (
-        <div className="index-groups">
+        <div className="space-y-6">
           {data.groups.map((g) => (
-            <div className="index-group" key={g.name}>
-              <div className="index-group-name">{g.name}</div>
-              <div className="index-cards">
-                {g.indices.map((idx) => (
-                  <div className="index-card" key={idx.code}>
-                    <div className="index-name">{idx.name}</div>
-                    <div className={`index-price ${idx.changePct == null ? "" : idx.changePct > 0 ? "index-up" : idx.changePct < 0 ? "index-down" : ""}`}>
-                      {idx.price != null ? idx.price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "--"}
-                    </div>
-                    <div className={`index-change ${idx.changePct == null ? "" : idx.changePct > 0 ? "index-up" : idx.changePct < 0 ? "index-down" : ""}`}>
-                      {idx.changePct != null ? (
-                        <>
-                          {idx.changePct > 0 ? "+" : ""}
-                          {idx.changePct.toFixed(2)}%
-                          {idx.change != null ? ` (${idx.change > 0 ? "+" : ""}${idx.change.toFixed(2)})` : ""}
-                        </>
-                      ) : "--"}
-                    </div>
-                  </div>
-                ))}
+            <div key={g.name}>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {g.name}
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                {g.indices.map((idx) => {
+                  const up = idx.changePct != null && idx.changePct > 0;
+                  const down = idx.changePct != null && idx.changePct < 0;
+                  return (
+                    <Card key={idx.code} className="p-3 transition-transform hover:-translate-y-0.5">
+                      <div className="text-xs font-medium text-muted-foreground">{idx.name}</div>
+                      <div className={"mt-1 text-lg font-bold tabular-nums " + (up ? "text-profit" : down ? "text-loss" : "")}>
+                        {idx.price != null
+                          ? idx.price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          : "--"}
+                      </div>
+                      <div className={"text-xs tabular-nums " + (up ? "text-profit" : down ? "text-loss" : "text-muted-foreground")}>
+                        {idx.changePct != null ? (
+                          <>
+                            {idx.changePct > 0 ? "+" : ""}
+                            {idx.changePct.toFixed(2)}%
+                            {idx.change != null ? " (" + (idx.change > 0 ? "+" : "") + idx.change.toFixed(2) + ")" : ""}
+                          </>
+                        ) : "--"}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="empty-state">暂无指数数据，点击「同步指数」获取</div>
+        <div className="py-12 text-center text-muted-foreground">暂无指数数据，点击「同步指数」获取</div>
       )}
 
-      <div className="timestamp">{timestamp}</div>
+      <div className="text-right text-xs text-muted-foreground">{timestamp}</div>
     </section>
   );
 }

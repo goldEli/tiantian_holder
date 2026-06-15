@@ -1,79 +1,87 @@
-import { Grid } from "gridjs-react";
-import { html } from "gridjs";
-import "gridjs/dist/theme/mermaid.css";
-import { fmtMoney, escHtml } from "../utils";
+import { fmtMoney } from "../utils";
+import DataTable from "./ui/data-table";
 
 export default function HqbTable({ hqb }) {
   if (!hqb || !hqb.holds?.length) {
-    return <div className="empty-state">暂无活期宝持仓</div>;
+    return <div className="py-12 text-center text-muted-foreground">暂无活期宝持仓</div>;
   }
 
-  const rows = hqb.holds.map((h) => [
-    h.fundName,
-    h.fundCode,
-    parseFloat(h.assetValue),
-    parseFloat(h.availableVol),
-    parseFloat(h.currentRealBalance),
-    parseFloat(h.unpaidProfit),
-    parseFloat(h.unitAccrual),
-    parseFloat(h.annual7D),
-    h.navDate,
-  ]);
+  const columns = [
+    {
+      accessorKey: "fundName",
+      header: "基金名称",
+      size: 250,
+      cell: ({ row }) => (
+        <span className="font-medium">
+          {row.original.fundName}
+          <span className="ml-2 inline-flex items-center rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+            活期宝
+          </span>
+        </span>
+      ),
+    },
+    {
+      accessorKey: "fundCode",
+      header: "代码",
+      size: 100,
+      cell: ({ getValue }) => (
+        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
+      ),
+    },
+    {
+      accessorKey: "assetValue",
+      header: "总份额",
+      size: 120,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
+      ),
+    },
+    {
+      accessorKey: "availableVol",
+      header: "可取份额",
+      size: 120,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
+      ),
+    },
+    {
+      accessorKey: "currentRealBalance",
+      header: "可用份额",
+      size: 120,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
+      ),
+    },
+    {
+      accessorKey: "unpaidProfit",
+      header: "未付收益",
+      size: 100,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
+      ),
+    },
+    {
+      accessorKey: "unitAccrual",
+      header: "万分收益",
+      size: 90,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{getValue()}</span>
+      ),
+    },
+    {
+      accessorKey: "annual7D",
+      header: "七日年化",
+      size: 90,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">{getValue()}%</span>
+      ),
+    },
+    {
+      accessorKey: "navDate",
+      header: "净值日期",
+      size: 100,
+    },
+  ];
 
-  return (
-    <Grid
-      columns={[
-        {
-          name: "基金名称",
-          width: "250px",
-          formatter: (_, r) =>
-            html(`<span class="cell-name">${escHtml(r.cells[0].data)}</span><span class="tag tag-hqb">活期宝</span>`),
-        },
-        {
-          name: "代码",
-          width: "90px",
-          formatter: (_, r) => html(`<span class="cell-code">${escHtml(r.cells[1].data)}</span>`),
-        },
-        {
-          name: "总份额",
-          width: "120px",
-          formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[2].data)}</span>`),
-        },
-        {
-          name: "可取份额",
-          width: "120px",
-          formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[3].data)}</span>`),
-        },
-        {
-          name: "可用份额",
-          width: "120px",
-          formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[4].data)}</span>`),
-        },
-        {
-          name: "未付收益",
-          width: "100px",
-          formatter: (_, r) => html(`<span class="cell-num">${fmtMoney(r.cells[5].data)}</span>`),
-        },
-        {
-          name: "万分收益",
-          width: "90px",
-          formatter: (_, r) => html(`<span class="cell-num">${r.cells[6].data}</span>`),
-        },
-        {
-          name: "七日年化",
-          width: "90px",
-          formatter: (_, r) => html(`<span class="cell-num">${r.cells[7].data}%</span>`),
-        },
-        { name: "净值日期", width: "100px" },
-      ]}
-      data={rows}
-      sort={true}
-      search={{ enabled: true, placeholder: "搜索活期宝..." }}
-      pagination={{ enabled: true, limit: 100 }}
-      language={{
-        search: { placeholder: "搜索活期宝..." },
-        pagination: { showing: "显示", to: "至", of: "共", results: () => "条" },
-      }}
-    />
-  );
+  return <DataTable columns={columns} data={hqb.holds} searchPlaceholder="搜索活期宝..." />;
 }

@@ -8,7 +8,7 @@ describe('RationTable', () => {
     expect(screen.getByText('暂无进行中的定投计划')).toBeInTheDocument();
   });
 
-  it('renders a grid when items exist', () => {
+  it('renders a table when items exist', () => {
     const items = [
       {
         bizName: '基金定投',
@@ -29,7 +29,7 @@ describe('RationTable', () => {
       },
     ];
     const { container } = render(<RationTable items={items} stateLabel="进行中" />);
-    expect(container.querySelector('.gridjs')).toBeTruthy();
+    expect(container.querySelector('table')).toBeTruthy();
   });
 
   it('shows amountMin~amountMax range when both are present', async () => {

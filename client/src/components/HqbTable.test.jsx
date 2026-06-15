@@ -13,7 +13,7 @@ describe('HqbTable', () => {
     expect(screen.getByText('暂无活期宝持仓')).toBeInTheDocument();
   });
 
-  it('renders Grid with provided holds', () => {
+  it('renders a table with provided holds', () => {
     const hqb = {
       holds: [{
         fundName: '余额宝',
@@ -28,6 +28,6 @@ describe('HqbTable', () => {
       }],
     };
     const { container } = render(<HqbTable hqb={hqb} />);
-    expect(container.querySelector('.gridjs')).toBeTruthy();
+    expect(container.querySelector('table')).toBeTruthy();
   });
 });

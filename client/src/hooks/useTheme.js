@@ -9,12 +9,17 @@ function readStored() {
   return VALID.includes(v) ? v : "auto";
 }
 
+function getSystemDark() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
 export function applyTheme(mode, root = typeof document !== "undefined" ? document.documentElement : null) {
   if (!root) return;
-  if (mode === "auto") {
-    root.removeAttribute("data-theme");
+  if (mode === "dark" || (mode === "auto" && getSystemDark())) {
+    root.classList.add("dark");
   } else {
-    root.setAttribute("data-theme", mode);
+    root.classList.remove("dark");
   }
 }
 
@@ -27,6 +32,14 @@ export function useTheme() {
       if (theme === "auto") localStorage.removeItem(STORAGE_KEY);
       else localStorage.setItem(STORAGE_KEY, theme);
     }
+  }, [theme]);
+
+  useEffect(() => {
+    if (theme !== "auto") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const handler = () => applyTheme("auto");
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
   }, [theme]);
 
   const cycleTheme = useCallback(() => {

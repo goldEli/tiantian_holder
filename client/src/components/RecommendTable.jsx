@@ -1,16 +1,14 @@
-import { Grid } from "gridjs-react";
-import { html } from "gridjs";
-import "gridjs/dist/theme/mermaid.css";
 import { escHtml } from "../utils";
+import DataTable from "./ui/data-table";
 
 const RISK_LABEL = { 1: "低", 2: "中低", 3: "中", 4: "中高", 5: "高" };
 
 function rankClass(rank, sc) {
-  if (!rank || !sc) return "cell-rank";
+  if (!rank || !sc) return "text-muted-foreground";
   const pct = (parseInt(rank) / parseInt(sc)) * 100;
-  if (pct <= 20) return "cell-rank-top";
-  if (pct <= 50) return "cell-rank-good";
-  return "cell-rank";
+  if (pct <= 20) return "text-profit font-semibold";
+  if (pct <= 50) return "text-primary";
+  return "text-muted-foreground";
 }
 
 function rankPctVal(rank, sc) {
@@ -23,8 +21,8 @@ function rankPctVal(rank, sc) {
 
 function sylClass(v) {
   const n = parseFloat(v);
-  if (isNaN(n)) return "cell-pct";
-  return n > 0 ? "cell-pct-pos" : n < 0 ? "cell-pct-neg" : "cell-pct";
+  if (isNaN(n)) return "";
+  return n > 0 ? "text-profit" : n < 0 ? "text-loss" : "";
 }
 
 function sylFmt(v) {
@@ -36,80 +34,82 @@ function sylFmt(v) {
 
 export default function RecommendTable({ items, periodLabel }) {
   if (!items?.length) {
-    return <div className="empty-state">暂无{periodLabel}推荐数据</div>;
+    return <div className="py-12 text-center text-muted-foreground">暂无{periodLabel}推荐数据</div>;
   }
 
   const byCode = new Map(items.map((it) => [it.fundCode, it]));
 
-  const rows = items.map((it) => [
-    it.fundName,
-    it.fundCode,
-    it.company || "--",
-    parseFloat(it.syl),
-    rankPctVal(it.rank, it.sc),
-    it.fundLevel || "--",
-    RISK_LABEL[it.riskLevel] || it.riskLevel || "--",
-  ]);
+  const columns = [
+    {
+      accessorKey: "fundName",
+      header: "基金名称",
+      size: 260,
+      cell: ({ row }) => (
+        <span className="font-medium">
+          {row.original.fundName}
+          <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+            基金
+          </span>
+        </span>
+      ),
+    },
+    {
+      accessorKey: "fundCode",
+      header: "代码",
+      size: 100,
+      cell: ({ getValue }) => (
+        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
+      ),
+    },
+    {
+      accessorKey: "company",
+      header: "基金公司",
+      size: 150,
+      cell: ({ getValue }) => <span className="font-medium">{getValue() || "--"}</span>,
+    },
+    {
+      accessorKey: "syl",
+      header: `${periodLabel}收益率`,
+      size: 120,
+      accessorFn: (row) => parseFloat(row.syl),
+      cell: ({ getValue }) => (
+        <span className={`tabular-nums text-right block ${sylClass(getValue())}`}>
+          {sylFmt(getValue())}
+        </span>
+      ),
+    },
+    {
+      id: "rank",
+      header: `${periodLabel}排名`,
+      size: 120,
+      accessorFn: (row) => rankPctVal(row.rank, row.sc),
+      cell: ({ row }) => {
+        const it = byCode.get(row.original.fundCode);
+        const txt = it?.rank && it?.sc ? `${it.rank}/${it.sc}` : "--";
+        return (
+          <span className={`tabular-nums text-right block ${rankClass(it?.rank, it?.sc)}`}>
+            {txt}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "fundLevel",
+      header: "评级",
+      size: 70,
+      cell: ({ getValue }) => <span className="tabular-nums text-right block">{getValue() || "--"}</span>,
+    },
+    {
+      accessorKey: "riskLevel",
+      header: "风险",
+      size: 70,
+      cell: ({ getValue }) => (
+        <span className="tabular-nums text-right block">
+          {RISK_LABEL[getValue()] || getValue() || "--"}
+        </span>
+      ),
+    },
+  ];
 
-  return (
-    <Grid
-      columns={[
-        {
-          name: "基金名称",
-          width: "260px",
-          formatter: (cell) =>
-            html(`<span class="cell-name">${escHtml(String(cell))}</span><span class="tag tag-fund">基金</span>`),
-        },
-        {
-          name: "代码",
-          width: "90px",
-          formatter: (cell) => html(`<span class="cell-code">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "基金公司",
-          width: "150px",
-          formatter: (cell) => html(`<span class="cell-name">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: `${periodLabel}收益率`,
-          width: "120px",
-          sort: true,
-          formatter: (cell) => html(`<span class="${sylClass(cell)}">${sylFmt(cell)}</span>`),
-        },
-        {
-          name: `${periodLabel}排名`,
-          width: "120px",
-          sort: true,
-          formatter: (_cell, row) => {
-            const code = row.cells[1].data;
-            const it = byCode.get(code);
-            const txt = it?.rank && it?.sc ? `${it.rank}/${it.sc}` : "--";
-            return html(`<span class="${rankClass(it?.rank, it?.sc)}">${txt}</span>`);
-          },
-        },
-        {
-          name: "评级",
-          width: "70px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-        {
-          name: "风险",
-          width: "70px",
-          formatter: (cell) => html(`<span class="cell-num">${escHtml(String(cell))}</span>`),
-        },
-      ]}
-      data={rows}
-      sort={true}
-      search={{
-        enabled: true,
-        placeholder: "搜索基金...",
-        selector: (cell, _ri, ci) => (ci === 0 || ci === 1 || ci === 2 ? String(cell) : ""),
-      }}
-      pagination={{ enabled: true, limit: 50 }}
-      language={{
-        search: { placeholder: "搜索基金..." },
-        pagination: { showing: "显示", to: "至", of: "共", results: () => "条" },
-      }}
-    />
-  );
+  return <DataTable columns={columns} data={items} searchPlaceholder="搜索基金..." pageSize={50} />;
 }
