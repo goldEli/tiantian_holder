@@ -1,16 +1,17 @@
 import { useState, useEffect, useCallback } from "react";
 import Summary from "./components/Summary";
+import IndexSection from "./components/IndexSection";
 import FundTable from "./components/FundTable";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
-import CollapsibleSection from "./components/CollapsibleSection";
 import ThemeToggle from "./components/ThemeToggle";
 import { useSync } from "./hooks/useSync";
 import "./App.css";
 
 const NAV_TABS = [
   { id: "overview", label: "总览" },
+  { id: "index", label: "市场指数" },
   { id: "funds", label: "基金持仓" },
   { id: "hqb", label: "活期宝" },
   { id: "recommend", label: "基金推荐" },
@@ -82,6 +83,8 @@ function App() {
             {data && <Summary total={data.total} />}
           </>
         )}
+
+        {activeTab === "index" && <IndexSection />}
 
         {activeTab === "funds" && (
           <>

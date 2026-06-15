@@ -5,12 +5,14 @@ import express from "express";
 import { fetchFundRanks, extractFundCodes } from "./ranks.js";
 import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.js";
 import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
+import { fetchMarketIndices } from "./indexData.js";
 
 export function createApp({
   runTtskill,
   cacheFile,
   recommendCacheFile,
   rationCacheFile,
+  indexCacheFile,
   clientDist,
   publicDir,
   cacheTtlMs = 300_000,
@@ -170,6 +172,42 @@ export function createApp({
       send({ step: "done", status: "ok", text: "定投数据同步完成" });
     } catch (err) {
       send({ step: "error", status: "error", text: err.message });
+    }
+    res.end();
+  });
+
+  app.get("/api/index", async (_req, res) => {
+    try {
+      if (indexCacheFile && existsSync(indexCacheFile)) {
+        const cached = JSON.parse(await readFile(indexCacheFile, "utf-8"));
+        const age = now() - cached.ts;
+        const fresh = age < cacheTtlMs;
+        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
+      }
+      res.json({ cached: false, empty: true });
+    } catch {
+      res.json({ cached: false, empty: true });
+    }
+  });
+
+  app.post("/api/index/sync", async (_req, res) => {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Transfer-Encoding", "chunked");
+    res.flushHeaders();
+
+    const send = (msg) => res.write(JSON.stringify(msg) + "\n");
+
+    try {
+      send({ step: "fetch", status: "running", text: "正在获取市场指数..." });
+      const { groups } = await fetchMarketIndices();
+
+      if (indexCacheFile) {
+        const result = { ts: now(), groups };
+        await writeFile(indexCacheFile, JSON.stringify(result, null, 2), "utf-8");
+      }
+      send({ step: "done", status: "ok", text: "指数数据同步完成" });
+    } catch (err) {
+      send({ step: "error", status: "error", text: err.message + (err.cause ? `: ${err.cause.message}` : "") });
     }
     res.end();
   });

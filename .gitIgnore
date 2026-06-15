@@ -2,6 +2,8 @@
 .claude
 cache.json
 recommend.cache.json
+ration.cache.json
+index.cache.json
 /test-results
 /playwright-report
 /coverage
