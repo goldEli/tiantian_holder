@@ -246,8 +246,11 @@ describe("GET /api/ration", () => {
 });
 
 describe("POST /api/ration/sync", () => {
-  it("streams one step per state and writes cache on success", async () => {
-    const runTtskill = vi.fn(async (_skill, _action, bodyStr) => {
+  it("streams one step per state plus rank and writes cache on success", async () => {
+    const runTtskill = vi.fn(async (skill, _action, bodyStr) => {
+      if (skill === "TTFUND_CONDITION_SELECT") {
+        return { Data: [{ fundCode: "001", sylRank_y: 5, sylNum_y: 100 }] };
+      }
       const { body } = JSON.parse(bodyStr);
       if (body.planStates === 0) {
         return {
@@ -288,7 +291,7 @@ describe("POST /api/ration/sync", () => {
     expect(res.status).toBe(200);
     const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
     const steps = lines.map((l) => l.step);
-    expect(steps).toEqual(["active", "paused", "terminated", "done"]);
+    expect(steps).toEqual(["active", "paused", "terminated", "rank", "done"]);
     expect(lines.at(-1).status).toBe("ok");
 
     const cached = JSON.parse(readFileSync(rationCacheFile, "utf-8"));
@@ -296,6 +299,7 @@ describe("POST /api/ration/sync", () => {
     expect(cached.totals.consecutiveDays).toBe(10);
     expect(cached.byState.active).toHaveLength(1);
     expect(cached.byState.active[0].planId).toBe("p1");
+    expect(cached.ranks).toEqual({ "001": { rank: "5", sc: "100" } });
   });
 
   it("emits error step when ttskill throws", async () => {

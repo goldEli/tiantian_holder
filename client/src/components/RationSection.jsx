@@ -91,7 +91,7 @@ export default function RationSection() {
         {data?.empty ? (
           <div className="empty-state">暂无定投数据，点击「同步定投」获取</div>
         ) : (
-          <RationTable items={items} stateLabel={activeState?.label || ""} />
+          <RationTable items={items} stateLabel={activeState?.label || ""} ranks={data?.ranks} />
         )}
       </div>
 

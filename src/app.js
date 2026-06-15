@@ -158,7 +158,14 @@ export function createApp({
       const { byState, totals } = await fetchRationPlans(runTtskill, {
         onState: (s) => send({ step: s.id, status: "running", text: `正在获取${s.label}定投计划...` }),
       });
-      const result = { ts: now(), states: RATION_STATES, totals, byState };
+
+      send({ step: "rank", status: "running", text: "正在获取定投基金近1月同类排名..." });
+      const allCodes = Object.values(byState)
+        .flatMap((plans) => plans.map((p) => p.productCode))
+        .filter((v, i, a) => v && a.indexOf(v) === i);
+      const ranks = await fetchFundRanks(runTtskill, allCodes);
+
+      const result = { ts: now(), states: RATION_STATES, totals, byState, ranks };
       await writeFile(rationCacheFile, JSON.stringify(result, null, 2), "utf-8");
       send({ step: "done", status: "ok", text: "定投数据同步完成" });
     } catch (err) {

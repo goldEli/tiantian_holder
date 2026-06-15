@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-export function useRationSync(onDone, { stepCount = 3 } = {}) {
+export function useRationSync(onDone, { stepCount = 4 } = {}) {
   const [syncing, setSyncing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState("");

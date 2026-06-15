@@ -4,12 +4,22 @@ import FundTable from "./components/FundTable";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
+import CollapsibleSection from "./components/CollapsibleSection";
 import ThemeToggle from "./components/ThemeToggle";
 import { useSync } from "./hooks/useSync";
 import "./App.css";
 
+const NAV_TABS = [
+  { id: "overview", label: "总览" },
+  { id: "funds", label: "基金持仓" },
+  { id: "hqb", label: "活期宝" },
+  { id: "recommend", label: "基金推荐" },
+  { id: "ration", label: "基金定投" },
+];
+
 function App() {
   const [data, setData] = useState(null);
+  const [activeTab, setActiveTab] = useState("overview");
 
   const loadCache = useCallback(async () => {
     const res = await fetch("/api/holdings");
@@ -32,39 +42,69 @@ function App() {
 
   return (
     <div className="container">
-      <h1>
-        天天基金 · 持仓总览 <span className={`dot ${isFresh ? "fresh" : ""}`}></span>
-        <ThemeToggle />
-      </h1>
+      <div className="sticky-top">
+        <h1>
+          天天基金 · 持仓总览 <span className={`dot ${isFresh ? "fresh" : ""}`}></span>
+          <ThemeToggle />
+        </h1>
 
-      <div className="toolbar">
-        <button className={`btn-sync ${syncing ? "syncing" : ""}`} disabled={syncing} onClick={doSync}>
-          <span className="spinner"></span>
-          <span className="btn-text">{syncing ? " 同步中..." : " 同步数据"}</span>
-        </button>
-        {progress > 0 && (
-          <div className="progress-bar active">
-            <div className="fill" style={{ width: `${progress}%` }}></div>
-          </div>
+        <div className="toolbar">
+          <button className={`btn-sync ${syncing ? "syncing" : ""}`} disabled={syncing} onClick={doSync}>
+            <span className="spinner"></span>
+            <span className="btn-text">{syncing ? " 同步中..." : " 同步数据"}</span>
+          </button>
+          {progress > 0 && (
+            <div className="progress-bar active">
+              <div className="fill" style={{ width: `${progress}%` }}></div>
+            </div>
+          )}
+          {statusText && <span className="status-text">{statusText}</span>}
+        </div>
+
+        <nav className="nav-tabs" role="tablist">
+          {NAV_TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={activeTab === t.id}
+              className={`nav-tab ${activeTab === t.id ? "active" : ""}`}
+              onClick={() => setActiveTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className="tab-content">
+        {activeTab === "overview" && (
+          <>
+            {data && <Summary total={data.total} />}
+          </>
         )}
-        {statusText && <span className="status-text">{statusText}</span>}
+
+        {activeTab === "funds" && (
+          <>
+            <div className="section-title">
+              基金持仓 <span className="badge">{funds.length} 只</span>
+            </div>
+            <div className="table-wrap">{data && <FundTable list={data.list} ranks={data.ranks} />}</div>
+          </>
+        )}
+
+        {activeTab === "hqb" && (
+          <>
+            <div className="section-title">
+              活期宝持仓明细 <span className="badge">{hqbCount} 只</span>
+            </div>
+            <div className="table-wrap">{data && <HqbTable hqb={data.hqb} />}</div>
+          </>
+        )}
+
+        {activeTab === "recommend" && <RecommendSection />}
+
+        {activeTab === "ration" && <RationSection />}
       </div>
-
-      {data && <Summary total={data.total} />}
-
-      <div className="section-title">
-        基金持仓 <span className="badge">{funds.length} 只</span>
-      </div>
-      <div className="table-wrap">{data && <FundTable list={data.list} ranks={data.ranks} />}</div>
-
-      <div className="section-title" style={{ marginTop: 28 }}>
-        活期宝持仓明细 <span className="badge">{hqbCount} 只</span>
-      </div>
-      <div className="table-wrap">{data && <HqbTable hqb={data.hqb} />}</div>
-
-      <RecommendSection />
-
-      <RationSection />
 
       <div className="timestamp">{timestamp}</div>
     </div>
