@@ -17,11 +17,18 @@ const INDEX_CODES = [
 const EASTMONEY_QUOTE_URL =
   "https://push2delay.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f12,f14&secids=";
 
+const EASTMONEY_HEADERS = {
+  Accept: "application/json, text/plain, */*",
+  Referer: "https://quote.eastmoney.com/",
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+};
+
 export async function fetchMarketIndices({ fetchFn = fetch } = {}) {
   const secids = INDEX_CODES.map((i) => i.code).join(",");
   const url = EASTMONEY_QUOTE_URL + secids;
 
-  const res = await fetchFn(url);
+  const res = await fetchFn(url, { headers: EASTMONEY_HEADERS });
+  if (!res.ok) throw new Error(`指数接口请求失败: ${res.status}`);
   const json = await res.json();
 
   const items = (json?.data?.diff || []).map((d) => ({
