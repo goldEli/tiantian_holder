@@ -29,5 +29,6 @@ describe('HqbTable', () => {
     };
     const { container } = render(<HqbTable hqb={hqb} />);
     expect(container.querySelector('table')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '000198' })).toHaveAttribute('href', 'https://fund.eastmoney.com/000198.html');
   });
 });

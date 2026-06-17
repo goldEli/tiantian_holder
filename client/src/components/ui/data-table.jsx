@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "../../i18n.js";
 import {
   useReactTable,
   getCoreRowModel,
@@ -8,7 +9,8 @@ import {
   flexRender,
 } from "@tanstack/react-table";
 
-export default function DataTable({ columns, data, searchPlaceholder = "搜索...", pageSize = 100 }) {
+export default function DataTable({ columns, data, searchPlaceholder, pageSize = 100 }) {
+  const { t } = useI18n();
   const [sorting, setSorting] = useState([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -29,13 +31,13 @@ export default function DataTable({ columns, data, searchPlaceholder = "搜索..
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <input
-          placeholder={searchPlaceholder}
+          placeholder={searchPlaceholder || t("search")}
           value={globalFilter ?? ""}
           onChange={(e) => setGlobalFilter(e.target.value)}
           className="h-8 w-48 rounded-md border border-input bg-transparent px-3 py-1 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
         <span className="text-xs text-muted-foreground">
-          共 {table.getFilteredRowModel().rows.length} 条
+          {t("totalRows", { count: table.getFilteredRowModel().rows.length })}
         </span>
       </div>
       <div className="rounded-lg border overflow-hidden">
@@ -90,7 +92,7 @@ export default function DataTable({ columns, data, searchPlaceholder = "搜索..
             ) : (
               <tr>
                 <td colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  暂无数据
+                  {t("noData")}
                 </td>
               </tr>
             )}
@@ -99,7 +101,7 @@ export default function DataTable({ columns, data, searchPlaceholder = "搜索..
       </div>
       <div className="flex items-center justify-between">
         <div className="text-xs text-muted-foreground">
-          第 {table.getState().pagination.pageIndex + 1} / {table.getPageCount()} 页
+          {t("pageInfo", { current: table.getState().pagination.pageIndex + 1, total: table.getPageCount() })}
         </div>
         <div className="flex items-center gap-1">
           <button

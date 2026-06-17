@@ -30,6 +30,7 @@ describe('RationTable', () => {
     ];
     const { container } = render(<RationTable items={items} stateLabel="进行中" />);
     expect(container.querySelector('table')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '001' })).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
   });
 
   it('shows amountMin~amountMax range when both are present', async () => {

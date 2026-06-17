@@ -3,8 +3,10 @@ import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Progress } from "./ui/progress";
 import { useIndexSync } from "../hooks/useIndexSync";
+import { useI18n } from "../i18n.js";
 
 export default function IndexSection() {
+  const { t, locale } = useI18n();
   const [data, setData] = useState(null);
 
   const loadCache = useCallback(async () => {
@@ -21,21 +23,21 @@ export default function IndexSection() {
 
   const isFresh = data?.cached;
   const timestamp = data?.ts
-    ? "指数更新于: " + new Date(data.ts).toLocaleString("zh-CN") + (isFresh ? "" : "(已过期)")
-    : "指数数据尚未同步";
+    ? t("indexUpdatedAt") + " " + new Date(data.ts).toLocaleString(locale) + (isFresh ? "" : t("expiredShort"))
+    : t("indexNotSynced");
 
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">重要指数</h2>
-          <p className="text-xs text-muted-foreground">最近收盘</p>
+          <h2 className="text-lg font-semibold">{t("importantIndex")}</h2>
+          <p className="text-xs text-muted-foreground">{t("lastClose")}</p>
         </div>
         <div className="flex items-center gap-3">
           {syncing && <Progress value={progress} className="w-32" />}
           {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
           <Button size="sm" onClick={doSync} disabled={syncing}>
-            {syncing ? "同步中..." : "同步指数"}
+            {syncing ? t("syncing") : t("syncIndex")}
           </Button>
         </div>
       </div>
@@ -56,7 +58,7 @@ export default function IndexSection() {
                       <div className="text-xs font-medium text-muted-foreground">{idx.name}</div>
                       <div className={"mt-1 text-lg font-bold tabular-nums " + (up ? "text-profit" : down ? "text-loss" : "")}>
                         {idx.price != null
-                          ? idx.price.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          ? idx.price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                           : "--"}
                       </div>
                       <div className={"text-xs tabular-nums " + (up ? "text-profit" : down ? "text-loss" : "text-muted-foreground")}>
@@ -76,7 +78,7 @@ export default function IndexSection() {
           ))}
         </div>
       ) : (
-        <div className="py-12 text-center text-muted-foreground">暂无指数数据，点击「同步指数」获取</div>
+        <div className="py-12 text-center text-muted-foreground">{t("noIndexData")}</div>
       )}
 
       <div className="text-right text-xs text-muted-foreground">{timestamp}</div>

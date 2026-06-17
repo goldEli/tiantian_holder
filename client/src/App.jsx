@@ -6,11 +6,13 @@ import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
 import ThemeToggle from "./components/ThemeToggle";
+import LanguageToggle from "./components/LanguageToggle";
 import { Button } from "./components/ui/button";
 import { Progress } from "./components/ui/progress";
 import { Separator } from "./components/ui/separator";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { useSync } from "./hooks/useSync";
+import { useI18n } from "./i18n.js";
 import {
   LayoutDashboard,
   BarChart3,
@@ -24,15 +26,16 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { id: "overview", label: "总览", icon: LayoutDashboard },
-  { id: "index", label: "市场指数", icon: BarChart3 },
-  { id: "funds", label: "基金持仓", icon: Wallet },
-  { id: "hqb", label: "活期宝", icon: Landmark },
-  { id: "recommend", label: "基金推荐", icon: Sparkles },
-  { id: "ration", label: "基金定投", icon: CalendarClock },
+  { id: "overview", labelKey: "overview", icon: LayoutDashboard },
+  { id: "index", labelKey: "marketIndex", icon: BarChart3 },
+  { id: "funds", labelKey: "fundHoldings", icon: Wallet },
+  { id: "hqb", labelKey: "hqb", icon: Landmark },
+  { id: "recommend", labelKey: "recommendations", icon: Sparkles },
+  { id: "ration", labelKey: "rationPlans", icon: CalendarClock },
 ];
 
 function App() {
+  const { t, locale } = useI18n();
   const [data, setData] = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [collapsed, setCollapsed] = useState(false);
@@ -53,14 +56,15 @@ function App() {
   const hqbCount = data?.hqb?.totalCount || 0;
   const isFresh = data?.cached;
   const timestamp = data?.ts
-    ? "上次同步: " +
-      new Date(data.ts).toLocaleString("zh-CN") +
+    ? t("lastSync") +
+      " " +
+      new Date(data.ts).toLocaleString(locale) +
       " (" +
       data.age_sec +
-      "秒前" +
-      (isFresh ? "" : "，已过期") +
+      t("secondsAgo") +
+      (isFresh ? "" : t("expired")) +
       ")"
-    : "尚未同步";
+    : t("notSynced");
 
   return (
     <TooltipProvider>
@@ -75,10 +79,10 @@ function App() {
           {/* Logo area */}
           <div className="flex items-center gap-3 px-4 py-5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">
-              天
+              {t("appLogo")}
             </div>
             {!collapsed && (
-              <span className="whitespace-nowrap text-sm font-semibold">天天基金</span>
+              <span className="whitespace-nowrap text-sm font-semibold">{t("appName")}</span>
             )}
           </div>
 
@@ -99,10 +103,10 @@ function App() {
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
                       : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground")
                   }
-                  title={collapsed ? item.label : undefined}
+                  title={collapsed ? t(item.labelKey) : undefined}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && <span>{t(item.labelKey)}</span>}
                 </button>
               );
             })}
@@ -113,17 +117,18 @@ function App() {
           {/* Bottom controls */}
           <div className="space-y-2 px-2 py-3">
             <ThemeToggle collapsed={collapsed} />
+            <LanguageToggle collapsed={collapsed} />
             <button
               onClick={() => setCollapsed((v) => !v)}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 transition-colors"
-              title={collapsed ? "展开侧栏" : "收起侧栏"}
+              title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
             >
               {collapsed ? (
                 <PanelLeft className="h-4 w-4 shrink-0" />
               ) : (
                 <PanelLeftClose className="h-4 w-4 shrink-0" />
               )}
-              {!collapsed && <span>收起侧栏</span>}
+              {!collapsed && <span>{t("collapseSidebar")}</span>}
             </button>
           </div>
         </aside>
@@ -134,7 +139,7 @@ function App() {
           <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 backdrop-blur px-6 py-3">
             <div className="flex items-center gap-4">
               <h1 className="text-lg font-semibold">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label || "总览"}
+                {t(NAV_ITEMS.find((n) => n.id === activeTab)?.labelKey || "overview")}
               </h1>
               {isFresh !== undefined && (
                 <span
@@ -149,7 +154,7 @@ function App() {
               {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
               <Button size="sm" onClick={doSync} disabled={syncing}>
                 <RefreshCw className={"mr-1.5 h-3.5 w-3.5 " + (syncing ? "animate-spin" : "")} />
-                {syncing ? "同步中..." : "同步数据"}
+                {syncing ? t("syncing") : t("syncData")}
               </Button>
             </div>
           </header>
@@ -167,9 +172,9 @@ function App() {
             {activeTab === "funds" && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold">基金持仓</h2>
+                  <h2 className="text-lg font-semibold">{t("fundHoldings")}</h2>
                   <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {funds.length} 只
+                    {funds.length} {t("unitFunds")}
                   </span>
                 </div>
                 <div className="rounded-xl border bg-card p-4">
@@ -181,9 +186,9 @@ function App() {
             {activeTab === "hqb" && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold">活期宝持仓明细</h2>
+                  <h2 className="text-lg font-semibold">{t("hqbDetails")}</h2>
                   <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {hqbCount} 只
+                    {hqbCount} {t("unitFunds")}
                   </span>
                 </div>
                 <div className="rounded-xl border bg-card p-4">

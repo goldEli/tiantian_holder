@@ -1,5 +1,7 @@
 import { fmtMoney, moneyVal, numClass, pctClass, dailyFmt } from "../utils";
+import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
+import FundCodeLink from "./FundCodeLink";
 
 function rankClass(rank, sc) {
   if (!rank || !sc) return "text-muted-foreground";
@@ -23,44 +25,43 @@ export function rankPct(rank, sc) {
 }
 
 export default function FundTable({ list, ranks }) {
+  const { t } = useI18n();
   const funds = (list || []).filter((f) => f.ptype === "fund");
 
   if (!funds.length) {
-    return <div className="py-12 text-center text-muted-foreground">暂无基金持仓</div>;
+    return <div className="py-12 text-center text-muted-foreground">{t("noFundHoldings")}</div>;
   }
 
   const columns = [
     {
       accessorKey: "fundName",
-      header: "基金名称",
+      header: t("fundName"),
       size: 260,
       cell: ({ row }) => (
         <span className="font-medium">
           {row.original.fundName}
           <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-            基金
+            {t("fund")}
           </span>
         </span>
       ),
     },
     {
       accessorKey: "fundCode",
-      header: "代码",
+      header: t("code"),
       size: 100,
-      cell: ({ getValue }) => (
-        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
-      ),
+      cell: ({ getValue }) => <FundCodeLink code={getValue()} />,
     },
     {
       accessorKey: "assetValue",
-      header: "持有金额",
+      header: t("holdingAmount"),
       size: 120,
       meta: { align: "right" },
       cell: ({ getValue }) => <span>{fmtMoney(getValue())}</span>,
     },
     {
       accessorKey: "constantProfit",
-      header: "累计收益",
+      header: t("totalProfit"),
       size: 120,
       meta: { align: "right" },
       cell: ({ getValue }) => {
@@ -72,7 +73,7 @@ export default function FundTable({ list, ranks }) {
     },
     {
       accessorKey: "constantProfitRate",
-      header: "累计收益率",
+      header: t("totalProfitRate"),
       size: 100,
       meta: { align: "right" },
       sortingFn: (a, b) =>
@@ -87,7 +88,7 @@ export default function FundTable({ list, ranks }) {
     },
     {
       id: "rank",
-      header: "近1月排名",
+      header: t("oneMonthRank"),
       size: 100,
       meta: { align: "right" },
       accessorFn: (row) => rankPct(ranks?.[row.fundCode]?.rank, ranks?.[row.fundCode]?.sc),
@@ -100,7 +101,7 @@ export default function FundTable({ list, ranks }) {
     },
     {
       accessorKey: "dailyProfit",
-      header: "日收益",
+      header: t("dailyProfit"),
       size: 100,
       meta: { align: "right" },
       cell: ({ getValue }) => {
@@ -112,5 +113,5 @@ export default function FundTable({ list, ranks }) {
     },
   ];
 
-  return <DataTable columns={columns} data={funds} searchPlaceholder="搜索基金..." />;
+  return <DataTable columns={columns} data={funds} searchPlaceholder={t("searchFund")} />;
 }

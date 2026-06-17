@@ -1,5 +1,7 @@
 import { fmtMoney } from "../utils";
+import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
+import FundCodeLink from "./FundCodeLink";
 
 function isNil(v) {
   return v == null || v === "null" || v === "";
@@ -55,8 +57,9 @@ function rankPct(rank, sc) {
 }
 
 export default function RationTable({ items, stateLabel, ranks }) {
+  const { t } = useI18n();
   if (!items?.length) {
-    return <div className="py-12 text-center text-muted-foreground">{"暂无" + stateLabel + "的定投计划"}</div>;
+    return <div className="py-12 text-center text-muted-foreground">{t("noStateRationPlans", { state: stateLabel })}</div>;
   }
 
   const byPlanId = new Map(items.map((it) => [it.planId, it]));
@@ -64,21 +67,19 @@ export default function RationTable({ items, stateLabel, ranks }) {
   const columns = [
     {
       accessorKey: "productName",
-      header: "产品名称",
+      header: t("productName"),
       size: 220,
       cell: ({ getValue }) => <span className="font-medium">{getValue()}</span>,
     },
     {
       accessorKey: "productCode",
-      header: "产品代码",
+      header: t("productCode"),
       size: 100,
-      cell: ({ getValue }) => (
-        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
-      ),
+      cell: ({ getValue }) => <FundCodeLink code={getValue()} />,
     },
     {
       accessorKey: "bizName",
-      header: "业务类型",
+      header: t("bizType"),
       size: 100,
       cell: ({ getValue }) => (
         <span className="inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
@@ -88,20 +89,20 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       id: "amount",
-      header: "定投金额",
+      header: t("rationAmount"),
       size: 120,
       meta: { align: "right" },
       accessorFn: (row) => amountText(row),
     },
     {
       accessorKey: "periodType",
-      header: "周期",
+      header: t("period"),
       size: 80,
       cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
     },
     {
       accessorKey: "successTimes",
-      header: "已成功期数",
+      header: t("successTimes"),
       size: 100,
       meta: { align: "right" },
       accessorFn: (row) => parseInt(row.successTimes) || 0,
@@ -109,7 +110,7 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       accessorKey: "cumulativeAmount",
-      header: "累计金额",
+      header: t("cumulativeAmount"),
       size: 120,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.cumulativeAmount) || 0,
@@ -117,7 +118,7 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       accessorKey: "profit",
-      header: "收益",
+      header: t("profit"),
       size: 100,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profit) || 0,
@@ -128,7 +129,7 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       accessorKey: "profitRate",
-      header: "收益率",
+      header: t("profitRate"),
       size: 100,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profitRate) || 0,
@@ -139,7 +140,7 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       id: "rank",
-      header: "近1月排名",
+      header: t("oneMonthRank"),
       size: 100,
       meta: { align: "right" },
       accessorFn: (row) => rankPct(ranks?.[row.productCode]?.rank, ranks?.[row.productCode]?.sc),
@@ -152,17 +153,17 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
     {
       accessorKey: "nextDeductDate",
-      header: "下次定投日期",
+      header: t("nextRationDate"),
       size: 120,
       cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
     },
     {
       accessorKey: "planType",
-      header: "计划类型",
+      header: t("planType"),
       size: 100,
       cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
     },
   ];
 
-  return <DataTable columns={columns} data={items} searchPlaceholder="搜索定投..." pageSize={50} />;
+  return <DataTable columns={columns} data={items} searchPlaceholder={t("searchRation")} pageSize={50} />;
 }

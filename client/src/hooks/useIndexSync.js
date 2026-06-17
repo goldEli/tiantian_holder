@@ -1,6 +1,8 @@
 import { useState, useCallback } from "react";
+import { useI18n } from "../i18n.js";
 
 export function useIndexSync(onDone, { stepCount = 1 } = {}) {
+  const { t } = useI18n();
   const [syncing, setSyncing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState("");
@@ -29,24 +31,24 @@ export function useIndexSync(onDone, { stepCount = 1 } = {}) {
           try {
             const msg = JSON.parse(line);
             if (msg.step === "error") {
-              setStatusText("错误: " + msg.text);
+              setStatusText(t("syncError", { message: msg.text }));
               return;
             }
             if (msg.step === "done") {
               setProgress(100);
-              setStatusText("同步完成");
+              setStatusText(t("syncDone"));
               break;
             }
             stepsDone[msg.step] = true;
             setProgress(Math.round((Object.keys(stepsDone).length / stepCount) * 100));
-            setStatusText(msg.text);
+            setStatusText(msg.step === "fetch" ? t("syncStepIndexFetch") : msg.text);
           } catch {}
         }
       }
 
       if (onDone) await onDone();
     } catch (err) {
-      setStatusText("同步失败: " + err.message);
+      setStatusText(t("syncFailed", { message: err.message }));
     } finally {
       setSyncing(false);
       setTimeout(() => {
@@ -54,7 +56,7 @@ export function useIndexSync(onDone, { stepCount = 1 } = {}) {
         setStatusText("");
       }, 2000);
     }
-  }, [onDone, stepCount]);
+  }, [onDone, stepCount, t]);
 
   return { syncing, progress, statusText, doSync };
 }

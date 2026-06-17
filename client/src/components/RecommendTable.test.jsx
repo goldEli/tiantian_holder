@@ -23,5 +23,6 @@ describe('RecommendTable', () => {
     ];
     const { container } = render(<RecommendTable items={items} periodLabel="近1月" />);
     expect(container.querySelector('table')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '001' })).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
   });
 });

@@ -6,14 +6,16 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { Card } from "./ui/card";
 import { fmtMoney } from "../utils";
 import { useRationSync } from "../hooks/useRationSync";
+import { useI18n } from "../i18n.js";
 
 const DEFAULT_STATES = [
-  { id: "active", label: "进行中" },
-  { id: "paused", label: "暂停" },
-  { id: "terminated", label: "终止" },
+  { id: "active" },
+  { id: "paused" },
+  { id: "terminated" },
 ];
 
 export default function RationSection() {
+  const { t, locale } = useI18n();
   const [data, setData] = useState(null);
   const [activeTab, setActiveTab] = useState("active");
 
@@ -33,8 +35,8 @@ export default function RationSection() {
   const states = data?.states?.length ? data.states : DEFAULT_STATES;
   const isFresh = data?.cached;
   const timestamp = data?.ts
-    ? "定投更新于: " + new Date(data.ts).toLocaleString("zh-CN") + (isFresh ? "" : "(已过期)")
-    : "定投数据尚未同步";
+    ? t("rationUpdatedAt") + " " + new Date(data.ts).toLocaleString(locale) + (isFresh ? "" : t("expiredShort"))
+    : t("rationNotSynced");
 
   const activeState = states.find((s) => s.id === activeTab) || states[0];
   const items = data?.byState?.[activeState?.id] || [];
@@ -44,16 +46,16 @@ export default function RationSection() {
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">基金定投</h2>
+          <h2 className="text-lg font-semibold">{t("rationPlans")}</h2>
           <p className="text-xs text-muted-foreground">
-            {totals?.count != null ? totals.count + " 个进行中" : "我的计划"}
+            {totals?.count != null ? t("activeCount", { count: totals.count }) : t("myPlans")}
           </p>
         </div>
         <div className="flex items-center gap-3">
           {syncing && <Progress value={progress} className="w-32" />}
           {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
           <Button size="sm" onClick={doSync} disabled={syncing}>
-            {syncing ? "同步中..." : "同步定投"}
+            {syncing ? t("syncing") : t("syncRation")}
           </Button>
         </div>
       </div>
@@ -61,15 +63,15 @@ export default function RationSection() {
       {totals && (
         <div className="grid grid-cols-3 gap-3">
           <Card className="p-3">
-            <div className="text-xs text-muted-foreground">进行中计划</div>
-            <div className="mt-1 text-lg font-bold">{totals.count} 个</div>
+            <div className="text-xs text-muted-foreground">{t("activePlans")}</div>
+            <div className="mt-1 text-lg font-bold">{totals.count} {t("unitPlans")}</div>
           </Card>
           <Card className="p-3">
-            <div className="text-xs text-muted-foreground">连续定投</div>
-            <div className="mt-1 text-lg font-bold">{totals.consecutiveDays} 天</div>
+            <div className="text-xs text-muted-foreground">{t("consecutiveRation")}</div>
+            <div className="mt-1 text-lg font-bold">{totals.consecutiveDays} {t("unitDays")}</div>
           </Card>
           <Card className="p-3">
-            <div className="text-xs text-muted-foreground">本月已定投</div>
+            <div className="text-xs text-muted-foreground">{t("monthlyRation")}</div>
             <div className="mt-1 text-lg font-bold tabular-nums">¥ {fmtMoney(totals.monthlyAmount)}</div>
           </Card>
         </div>
@@ -79,7 +81,7 @@ export default function RationSection() {
         <TabsList>
           {states.map((s) => (
             <TabsTrigger key={s.id} value={s.id}>
-              {s.label}
+              {t(s.id)}
               {data?.byState?.[s.id]?.length ? " (" + data.byState[s.id].length + ")" : ""}
             </TabsTrigger>
           ))}
@@ -87,9 +89,9 @@ export default function RationSection() {
         {states.map((s) => (
           <TabsContent key={s.id} value={s.id}>
             {data?.empty ? (
-              <div className="py-12 text-center text-muted-foreground">暂无定投数据，点击「同步定投」获取</div>
+              <div className="py-12 text-center text-muted-foreground">{t("noRationData")}</div>
             ) : (
-              <RationTable items={data?.byState?.[s.id] || []} stateLabel={s.label} ranks={data?.ranks} />
+              <RationTable items={data?.byState?.[s.id] || []} stateLabel={t(s.id)} ranks={data?.ranks} />
             )}
           </TabsContent>
         ))}

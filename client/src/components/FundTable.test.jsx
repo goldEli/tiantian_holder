@@ -56,5 +56,8 @@ describe('FundTable', () => {
     ];
     const { container } = render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100' } }} />);
     expect(container.querySelector('table')).toBeTruthy();
+    const link = screen.getByRole('link', { name: '001' });
+    expect(link).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 });

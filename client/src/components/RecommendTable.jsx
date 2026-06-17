@@ -1,7 +1,7 @@
 import { escHtml } from "../utils";
+import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
-
-const RISK_LABEL = { 1: "低", 2: "中低", 3: "中", 4: "中高", 5: "高" };
+import FundCodeLink from "./FundCodeLink";
 
 function rankClass(rank, sc) {
   if (!rank || !sc) return "text-muted-foreground";
@@ -33,8 +33,9 @@ function sylFmt(v) {
 }
 
 export default function RecommendTable({ items, periodLabel }) {
+  const { t } = useI18n();
   if (!items?.length) {
-    return <div className="py-12 text-center text-muted-foreground">暂无{periodLabel}推荐数据</div>;
+    return <div className="py-12 text-center text-muted-foreground">{t("noPeriodRecommendData", { period: periodLabel })}</div>;
   }
 
   const byCode = new Map(items.map((it) => [it.fundCode, it]));
@@ -42,34 +43,32 @@ export default function RecommendTable({ items, periodLabel }) {
   const columns = [
     {
       accessorKey: "fundName",
-      header: "基金名称",
+      header: t("fundName"),
       size: 260,
       cell: ({ row }) => (
         <span className="font-medium">
           {row.original.fundName}
           <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-            基金
+            {t("fund")}
           </span>
         </span>
       ),
     },
     {
       accessorKey: "fundCode",
-      header: "代码",
+      header: t("code"),
       size: 100,
-      cell: ({ getValue }) => (
-        <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
-      ),
+      cell: ({ getValue }) => <FundCodeLink code={getValue()} />,
     },
     {
       accessorKey: "company",
-      header: "基金公司",
+      header: t("company"),
       size: 150,
       cell: ({ getValue }) => <span className="font-medium">{getValue() || "--"}</span>,
     },
     {
       accessorKey: "syl",
-      header: `${periodLabel}收益率`,
+      header: t("periodReturn", { period: periodLabel }),
       size: 120,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.syl),
@@ -79,7 +78,7 @@ export default function RecommendTable({ items, periodLabel }) {
     },
     {
       id: "rank",
-      header: `${periodLabel}排名`,
+      header: t("periodRank", { period: periodLabel }),
       size: 120,
       meta: { align: "right" },
       accessorFn: (row) => rankPctVal(row.rank, row.sc),
@@ -91,21 +90,21 @@ export default function RecommendTable({ items, periodLabel }) {
     },
     {
       accessorKey: "fundLevel",
-      header: "评级",
+      header: t("rating"),
       size: 70,
       meta: { align: "right" },
       cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
     },
     {
       accessorKey: "riskLevel",
-      header: "风险",
+      header: t("risk"),
       size: 70,
       meta: { align: "right" },
       cell: ({ getValue }) => (
-        <span>{RISK_LABEL[getValue()] || getValue() || "--"}</span>
+        <span>{getValue() ? t("risk" + getValue()) || getValue() : "--"}</span>
       ),
     },
   ];
 
-  return <DataTable columns={columns} data={items} searchPlaceholder="搜索基金..." pageSize={50} />;
+  return <DataTable columns={columns} data={items} searchPlaceholder={t("searchFund")} pageSize={50} />;
 }

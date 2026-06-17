@@ -1,9 +1,12 @@
 import { useState, useCallback } from "react";
+import { useI18n } from "../i18n.js";
 
-const STEPS = { total: "总资产", list: "基金列表", hqb: "活期宝", pension: "养老", gold: "黄金", rank: "同类排名" };
-const STEP_COUNT = Object.keys(STEPS).length;
+const STEP_TEXT_KEYS = { total: "syncStepTotal", list: "syncStepList", hqb: "syncStepHqb", pension: "syncStepPension", gold: "syncStepGold", rank: "syncStepRank" };
+const STEPS = Object.keys(STEP_TEXT_KEYS);
+const STEP_COUNT = STEPS.length;
 
 export function useSync(onDone) {
+  const { t } = useI18n();
   const [syncing, setSyncing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState("");
@@ -32,24 +35,24 @@ export function useSync(onDone) {
           try {
             const msg = JSON.parse(line);
             if (msg.step === "error") {
-              setStatusText("错误: " + msg.text);
+              setStatusText(t("syncError", { message: msg.text }));
               return;
             }
             if (msg.step === "done") {
               setProgress(100);
-              setStatusText("同步完成");
+              setStatusText(t("syncDone"));
               break;
             }
             stepsDone[msg.step] = true;
             setProgress(Math.round(Object.keys(stepsDone).length / STEP_COUNT * 100));
-            setStatusText(msg.text);
+            setStatusText(t(STEP_TEXT_KEYS[msg.step]) || msg.text);
           } catch {}
         }
       }
 
       if (onDone) await onDone();
     } catch (err) {
-      setStatusText("同步失败: " + err.message);
+      setStatusText(t("syncFailed", { message: err.message }));
     } finally {
       setSyncing(false);
       setTimeout(() => {
@@ -57,7 +60,7 @@ export function useSync(onDone) {
         setStatusText("");
       }, 2000);
     }
-  }, [onDone]);
+  }, [onDone, t]);
 
   return { syncing, progress, statusText, doSync };
 }
