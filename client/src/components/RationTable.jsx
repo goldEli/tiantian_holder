@@ -90,6 +90,7 @@ export default function RationTable({ items, stateLabel, ranks }) {
       id: "amount",
       header: "定投金额",
       size: 120,
+      meta: { align: "right" },
       accessorFn: (row) => amountText(row),
     },
     {
@@ -102,60 +103,51 @@ export default function RationTable({ items, stateLabel, ranks }) {
       accessorKey: "successTimes",
       header: "已成功期数",
       size: 100,
+      meta: { align: "right" },
       accessorFn: (row) => parseInt(row.successTimes) || 0,
-      cell: ({ getValue }) => <span className="tabular-nums text-right block">{getValue()}</span>,
+      cell: ({ getValue }) => <span>{getValue()}</span>,
     },
     {
       accessorKey: "cumulativeAmount",
       header: "累计金额",
       size: 120,
+      meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.cumulativeAmount) || 0,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
+      cell: ({ getValue }) => <span>{fmtMoney(getValue())}</span>,
     },
     {
       accessorKey: "profit",
       header: "收益",
       size: 100,
+      meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profit) || 0,
       cell: ({ row }) => {
         const it = byPlanId.get(row.original.planId);
-        return (
-          <span className={"tabular-nums text-right block " + profitClass(it?.profit)}>
-            {profitFmt(it?.profit)}
-          </span>
-        );
+        return <span className={profitClass(it?.profit)}>{profitFmt(it?.profit)}</span>;
       },
     },
     {
       accessorKey: "profitRate",
       header: "收益率",
       size: 100,
+      meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profitRate) || 0,
       cell: ({ row }) => {
         const it = byPlanId.get(row.original.planId);
-        return (
-          <span className={"tabular-nums text-right block " + profitClass(it?.profitRate)}>
-            {rateFmt(it?.profitRate)}
-          </span>
-        );
+        return <span className={profitClass(it?.profitRate)}>{rateFmt(it?.profitRate)}</span>;
       },
     },
     {
       id: "rank",
       header: "近1月排名",
       size: 100,
+      meta: { align: "right" },
       accessorFn: (row) => rankPct(ranks?.[row.productCode]?.rank, ranks?.[row.productCode]?.sc),
       cell: ({ row }) => {
         const code = row.original.productCode;
         const rk = ranks?.[code]?.rank;
         const sc = ranks?.[code]?.sc;
-        return (
-          <span className={"tabular-nums text-right block " + rankClass(rk, sc)}>
-            {rankFmt(rk, sc)}
-          </span>
-        );
+        return <span className={rankClass(rk, sc)}>{rankFmt(rk, sc)}</span>;
       },
     },
     {

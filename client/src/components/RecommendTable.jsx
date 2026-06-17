@@ -71,42 +71,38 @@ export default function RecommendTable({ items, periodLabel }) {
       accessorKey: "syl",
       header: `${periodLabel}收益率`,
       size: 120,
+      meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.syl),
       cell: ({ getValue }) => (
-        <span className={`tabular-nums text-right block ${sylClass(getValue())}`}>
-          {sylFmt(getValue())}
-        </span>
+        <span className={sylClass(getValue())}>{sylFmt(getValue())}</span>
       ),
     },
     {
       id: "rank",
       header: `${periodLabel}排名`,
       size: 120,
+      meta: { align: "right" },
       accessorFn: (row) => rankPctVal(row.rank, row.sc),
       cell: ({ row }) => {
         const it = byCode.get(row.original.fundCode);
         const txt = it?.rank && it?.sc ? `${it.rank}/${it.sc}` : "--";
-        return (
-          <span className={`tabular-nums text-right block ${rankClass(it?.rank, it?.sc)}`}>
-            {txt}
-          </span>
-        );
+        return <span className={rankClass(it?.rank, it?.sc)}>{txt}</span>;
       },
     },
     {
       accessorKey: "fundLevel",
       header: "评级",
       size: 70,
-      cell: ({ getValue }) => <span className="tabular-nums text-right block">{getValue() || "--"}</span>,
+      meta: { align: "right" },
+      cell: ({ getValue }) => <span>{getValue() || "--"}</span>,
     },
     {
       accessorKey: "riskLevel",
       header: "风险",
       size: 70,
+      meta: { align: "right" },
       cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">
-          {RISK_LABEL[getValue()] || getValue() || "--"}
-        </span>
+        <span>{RISK_LABEL[getValue()] || getValue() || "--"}</span>
       ),
     },
   ];

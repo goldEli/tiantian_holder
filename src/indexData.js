@@ -15,7 +15,7 @@ const INDEX_CODES = [
 ];
 
 const EASTMONEY_QUOTE_URL =
-  "https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f12,f14&secids=";
+  "https://push2delay.eastmoney.com/api/qt/ulist.np/get?fltt=2&fields=f2,f3,f4,f12,f14&secids=";
 
 export async function fetchMarketIndices({ fetchFn = fetch } = {}) {
   const secids = INDEX_CODES.map((i) => i.code).join(",");

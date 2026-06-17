@@ -43,30 +43,33 @@ export default function DataTable({ columns, data, searchPlaceholder = "搜索..
           <thead className="[&_tr]:border-b">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="border-b transition-colors hover:bg-muted/50">
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className="h-9 px-3 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0"
-                    style={{ width: header.column.columnDef.size }}
-                  >
-                    {header.isPlaceholder ? null : (
-                      <div
-                        className={
-                          header.column.getCanSort()
-                            ? "flex items-center gap-1 cursor-pointer select-none hover:text-foreground"
-                            : ""
-                        }
-                        onClick={header.column.getToggleSortingHandler()}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {{
-                          asc: " ↑",
-                          desc: " ↓",
-                        }[header.column.getIsSorted()] ?? null}
-                      </div>
-                    )}
-                  </th>
-                ))}
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  return (
+                    <th
+                      key={header.id}
+                      className={"h-9 px-3 align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 " + (align === "right" ? "text-right" : "text-left")}
+                      style={{ width: header.column.columnDef.size }}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <div
+                          className={
+                            header.column.getCanSort()
+                              ? "flex items-center gap-1 cursor-pointer select-none hover:text-foreground " + (align === "right" ? "justify-end" : "")
+                              : ""
+                          }
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {{
+                            asc: " ↑",
+                            desc: " ↓",
+                          }[header.column.getIsSorted()] ?? null}
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             ))}
           </thead>
@@ -78,7 +81,7 @@ export default function DataTable({ columns, data, searchPlaceholder = "搜索..
                   className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-3 py-2 align-middle [&:has([role=checkbox])]:pr-0">
+                    <td key={cell.id} className={"px-3 py-2 align-middle [&:has([role=checkbox])]:pr-0 " + (cell.column.columnDef.meta?.align === "right" ? "text-right tabular-nums" : "")}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

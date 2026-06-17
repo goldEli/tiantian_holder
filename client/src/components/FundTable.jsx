@@ -55,25 +55,26 @@ export default function FundTable({ list, ranks }) {
       accessorKey: "assetValue",
       header: "持有金额",
       size: 120,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
+      meta: { align: "right" },
+      cell: ({ getValue }) => <span>{fmtMoney(getValue())}</span>,
     },
     {
       accessorKey: "constantProfit",
       header: "累计收益",
       size: 120,
+      meta: { align: "right" },
       cell: ({ getValue }) => {
         const raw = getValue();
         const v = moneyVal(raw);
         const cls = v > 0 ? "text-profit" : v < 0 ? "text-loss" : "";
-        return <span className={`tabular-nums text-right block ${cls}`}>{fmtMoney(raw)}</span>;
+        return <span className={cls}>{fmtMoney(raw)}</span>;
       },
     },
     {
       accessorKey: "constantProfitRate",
       header: "累计收益率",
       size: 100,
+      meta: { align: "right" },
       sortingFn: (a, b) =>
         parseFloat(String(a.original.constantProfitRate).replace("%", "")) -
         parseFloat(String(b.original.constantProfitRate).replace("%", "")),
@@ -81,34 +82,32 @@ export default function FundTable({ list, ranks }) {
         const v = getValue();
         const n = parseFloat(String(v).replace("%", ""));
         const cls = n > 0 ? "text-profit" : n < 0 ? "text-loss" : "";
-        return <span className={`tabular-nums text-right block ${cls}`}>{v}</span>;
+        return <span className={cls}>{v}</span>;
       },
     },
     {
       id: "rank",
       header: "近1月排名",
       size: 100,
+      meta: { align: "right" },
       accessorFn: (row) => rankPct(ranks?.[row.fundCode]?.rank, ranks?.[row.fundCode]?.sc),
       cell: ({ row }) => {
         const code = row.original.fundCode;
         const rk = ranks?.[code]?.rank;
         const sc = ranks?.[code]?.sc;
-        return (
-          <span className={`tabular-nums text-right block ${rankClass(rk, sc)}`}>
-            {rankFmt(rk, sc)}
-          </span>
-        );
+        return <span className={rankClass(rk, sc)}>{rankFmt(rk, sc)}</span>;
       },
     },
     {
       accessorKey: "dailyProfit",
       header: "日收益",
       size: 100,
+      meta: { align: "right" },
       cell: ({ getValue }) => {
         const raw = getValue();
         const v = moneyVal(raw);
         const cls = v > 0 ? "text-profit" : v < 0 ? "text-loss" : "";
-        return <span className={`tabular-nums text-right block ${cls}`}>{dailyFmt(raw)}</span>;
+        return <span className={cls}>{dailyFmt(raw)}</span>;
       },
     },
   ];

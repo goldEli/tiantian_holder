@@ -6,6 +6,14 @@ export default function HqbTable({ hqb }) {
     return <div className="py-12 text-center text-muted-foreground">暂无活期宝持仓</div>;
   }
 
+  const numCol = (key, header, size, cellFn) => ({
+    accessorKey: key,
+    header,
+    size,
+    meta: { align: "right" },
+    cell: cellFn || (({ getValue }) => <span>{fmtMoney(getValue())}</span>),
+  });
+
   const columns = [
     {
       accessorKey: "fundName",
@@ -28,54 +36,12 @@ export default function HqbTable({ hqb }) {
         <span className="font-mono text-xs text-muted-foreground">{getValue()}</span>
       ),
     },
-    {
-      accessorKey: "assetValue",
-      header: "总份额",
-      size: 120,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
-    },
-    {
-      accessorKey: "availableVol",
-      header: "可取份额",
-      size: 120,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
-    },
-    {
-      accessorKey: "currentRealBalance",
-      header: "可用份额",
-      size: 120,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
-    },
-    {
-      accessorKey: "unpaidProfit",
-      header: "未付收益",
-      size: 100,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{fmtMoney(getValue())}</span>
-      ),
-    },
-    {
-      accessorKey: "unitAccrual",
-      header: "万分收益",
-      size: 90,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{getValue()}</span>
-      ),
-    },
-    {
-      accessorKey: "annual7D",
-      header: "七日年化",
-      size: 90,
-      cell: ({ getValue }) => (
-        <span className="tabular-nums text-right block">{getValue()}%</span>
-      ),
-    },
+    numCol("assetValue", "总份额", 120),
+    numCol("availableVol", "可取份额", 120),
+    numCol("currentRealBalance", "可用份额", 120),
+    numCol("unpaidProfit", "未付收益", 100),
+    numCol("unitAccrual", "万分收益", 90, ({ getValue }) => <span>{getValue()}</span>),
+    numCol("annual7D", "七日年化", 90, ({ getValue }) => <span>{getValue()}%</span>),
     {
       accessorKey: "navDate",
       header: "净值日期",
