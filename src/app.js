@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import express from "express";
-import { fetchFundRanks, extractFundCodes } from "./ranks.js";
+import { fetchFundRanks, extractFundCodes, getFundStagePerformance } from "./ranks.js";
 import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.js";
 import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
 import { fetchMarketIndices } from "./indexData.js";
@@ -94,6 +94,18 @@ export function createApp({
   });
 
   app.get("/favicon.ico", (_req, res) => res.status(204).end());
+
+  app.get("/api/fund/:code/performance", async (req, res) => {
+    try {
+      const result = await getFundStagePerformance(req.params.code, {
+        cacheFile: rankCacheFile,
+        now,
+      });
+      res.json({ code: req.params.code, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
 
   app.get("/api/recommend", async (_req, res) => {
     try {

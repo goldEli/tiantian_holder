@@ -9,12 +9,14 @@ let tmp;
 let cacheFile;
 let recommendCacheFile;
 let rationCacheFile;
+let rankCacheFile;
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "tt-"));
   cacheFile = path.join(tmp, "cache.json");
   recommendCacheFile = path.join(tmp, "recommend.json");
   rationCacheFile = path.join(tmp, "ration.json");
+  rankCacheFile = path.join(tmp, "rank.json");
 });
 
 afterEach(() => {
@@ -57,6 +59,31 @@ describe("GET /api/holdings", () => {
     const app = createApp({ runTtskill: vi.fn(), cacheFile });
     const res = await request(app).get("/api/holdings");
     expect(res.body).toEqual({ cached: false, empty: true });
+  });
+});
+
+describe("GET /api/fund/:code/performance", () => {
+  it("returns periods from rank cache when fresh", async () => {
+    const periods = [
+      { period: "近1周", stageGrowth: "-1.75%", peerRank: "4565 | 5162", rank: "4565", sc: "5162", peerAverage: "1.97%", hs300: "3.85%", quartileRank: "不佳" },
+      { period: "近1月", stageGrowth: "-2.64%", peerRank: "3225 | 5113", rank: "3225", sc: "5113", peerAverage: "-1.43%", hs300: "1.48%", quartileRank: "一般" },
+    ];
+    writeFileSync(rankCacheFile, JSON.stringify({ funds: { "675093": { ts: 1000, periods } } }));
+    const now = () => 1000 + 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, rankCacheFile, now });
+    const res = await request(app).get("/api/fund/675093/performance");
+    expect(res.status).toBe(200);
+    expect(res.body.code).toBe("675093");
+    expect(res.body.cached).toBe(true);
+    expect(res.body.periods).toHaveLength(2);
+    expect(res.body.periods[1]).toMatchObject({ period: "近1月", rank: "3225", sc: "5113" });
+  });
+
+  it("rejects non-6-digit fund codes with 400", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, rankCacheFile });
+    const res = await request(app).get("/api/fund/abc/performance");
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/invalid fund code/);
   });
 });
 

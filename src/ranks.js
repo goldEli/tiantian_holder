@@ -121,6 +121,12 @@ async function fetchFundRanksFromTtskill(runTtskill, fundCodes, { chunk = 40 } =
   return ranks;
 }
 
+export async function getFundStagePerformance(fundCode, { cacheFile, fetchFn = fetch, now = Date.now, ttlMs = CACHE_TTL_MS } = {}) {
+  if (!/^\d{6}$/.test(String(fundCode))) throw new Error(`invalid fund code: ${fundCode}`);
+  const { periods, cached } = await getCachedStagePerformance(fundCode, { cacheFile, fetchFn, now, ttlMs });
+  return { periods, cached };
+}
+
 export async function fetchFundRanks(runTtskill, fundCodes, {
   cacheFile,
   fetchFn = fetch,
