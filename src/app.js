@@ -13,6 +13,7 @@ export function createApp({
   recommendCacheFile,
   rationCacheFile,
   indexCacheFile,
+  rankCacheFile,
   clientDist,
   publicDir,
   cacheTtlMs = 300_000,
@@ -72,7 +73,7 @@ export function createApp({
 
       send({ step: "rank", status: "running", text: "正在获取近1月同类排名..." });
       const fundCodes = extractFundCodes(list.holding_list_result);
-      const ranks = await fetchFundRanks(runTtskill, fundCodes);
+      const ranks = await fetchFundRanks(runTtskill, fundCodes, { cacheFile: rankCacheFile, now });
 
       const result = {
         ts: now(),
@@ -165,7 +166,7 @@ export function createApp({
       const allCodes = Object.values(byState)
         .flatMap((plans) => plans.map((p) => p.productCode))
         .filter((v, i, a) => v && a.indexOf(v) === i);
-      const ranks = await fetchFundRanks(runTtskill, allCodes);
+      const ranks = await fetchFundRanks(runTtskill, allCodes, { cacheFile: rankCacheFile, now });
 
       const result = { ts: now(), states: RATION_STATES, totals, byState, ranks };
       await writeFile(rationCacheFile, JSON.stringify(result, null, 2), "utf-8");

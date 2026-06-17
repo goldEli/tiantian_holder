@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { fetchFundRanks, extractFundCodes } from "../../src/ranks.js";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fetchFundRanks, extractFundCodes, parseFundStagePerformance, fetchFundStagePerformance } from "../../src/ranks.js";
 
 describe("extractFundCodes", () => {
   it("returns only fund types and skips hqb", () => {
@@ -61,5 +64,64 @@ describe("fetchFundRanks", () => {
     const runTtskill = vi.fn(async () => ({}));
     const ranks = await fetchFundRanks(runTtskill, ["001"]);
     expect(ranks).toEqual({});
+  });
+
+  it("parses stage performance table and extracts one-month rank", () => {
+    const html = `<li id="increaseAmount_stage"><table><tr><th></th><th><div>近1周</div></th><th><div>近1月</div></th></tr><tr><td><div>阶段涨幅</div></td><td>-0.01%</td><td>0.22%</td></tr><tr><td><div>同类平均<div>同类排行提示</div></div></td><td>0.01%</td><td>0.25%</td></tr><tr><td><div>沪深300</div></td><td>3.85%</td><td>1.48%</td></tr><tr><td><div>同类排名</div></td><td>1713 | 3182</td><td>1478 | 3189</td></tr><tr><td><div>四分位排名</div></td><td><h3>一般</h3></td><td><h3>良好</h3></td></tr></table></li>`;
+
+    const periods = parseFundStagePerformance(html);
+
+    expect(periods[1]).toEqual({
+      period: "近1月",
+      stageGrowth: "0.22%",
+      peerAverage: "0.25%",
+      hs300: "1.48%",
+      peerRank: "1478 | 3189",
+      rank: "1478",
+      sc: "3189",
+      quartileRank: "良好",
+    });
+  });
+
+  it("fetches fund page with browser-like headers", async () => {
+    const fetchFn = vi.fn(async () => ({
+      ok: true,
+      text: async () => `<li id="increaseAmount_stage"><table><tr><th></th><th>近1月</th></tr><tr><td>同类排名</td><td>1 | 2</td></tr></table></li>`,
+    }));
+
+    const periods = await fetchFundStagePerformance("675093", { fetchFn });
+
+    expect(fetchFn).toHaveBeenCalledWith("https://fund.eastmoney.com/675093.html", {
+      headers: expect.objectContaining({ Referer: "https://fund.eastmoney.com/" }),
+    });
+    expect(periods[0]).toMatchObject({ period: "近1月", rank: "1", sc: "2" });
+  });
+
+  it("uses stage performance cache for one-month ranks and rate limits misses", async () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "rank-cache-"));
+    const cacheFile = path.join(tmp, "rank.cache.json");
+    const fetchFn = vi.fn(async (url) => ({
+      ok: true,
+      text: async () => {
+        const code = url.match(/(\d{6})/)?.[1];
+        return `<li id="increaseAmount_stage"><table><tr><th></th><th>近1月</th></tr><tr><td>同类排名</td><td>${code === "675093" ? "1478 | 3189" : "1 | 9"}</td></tr></table></li>`;
+      },
+    }));
+    const sleepFn = vi.fn(async () => {});
+
+    try {
+      const ranks = await fetchFundRanks(vi.fn(), ["675093", "000001"], { cacheFile, fetchFn, now: () => 1000, sleepFn, delayMs: 10 });
+      expect(ranks).toEqual({ "675093": { rank: "1478", sc: "3189" }, "000001": { rank: "1", sc: "9" } });
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(sleepFn).toHaveBeenCalledTimes(1);
+
+      const cached = JSON.parse(readFileSync(cacheFile, "utf-8"));
+      expect(cached.funds["675093"].periods[0].peerRank).toBe("1478 | 3189");
+
+      await fetchFundRanks(vi.fn(), ["675093"], { cacheFile, fetchFn, now: () => 2000, sleepFn, delayMs: 10 });
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

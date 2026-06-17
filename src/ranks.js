@@ -1,4 +1,111 @@
-export async function fetchFundRanks(runTtskill, fundCodes, { chunk = 40 } = {}) {
+import { readFile, writeFile } from "node:fs/promises";
+
+const FUND_PAGE_HEADERS = {
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  Referer: "https://fund.eastmoney.com/",
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+};
+
+const PERIOD_1M = "近1月";
+const CACHE_TTL_MS = 12 * 60 * 60_000;
+
+function stripHtml(value) {
+  return String(value || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cellsOf(row) {
+  return Array.from(row.matchAll(/<(?:th|td)\b[\s\S]*?<\/(?:th|td)>/gi)).map((m) => stripHtml(m[0]));
+}
+
+function rowKey(label) {
+  if (label.includes("阶段涨幅")) return "stageGrowth";
+  if (label.includes("同类排名")) return "peerRank";
+  if (label.includes("同类平均")) return "peerAverage";
+  if (label.includes("沪深300")) return "hs300";
+  if (label.includes("四分位排名")) return "quartileRank";
+  return null;
+}
+
+function parseRank(value) {
+  const match = String(value || "").match(/(\d+)\s*[|/]\s*(\d+)/);
+  if (!match) return {};
+  return { rank: match[1], sc: match[2] };
+}
+
+export function parseFundStagePerformance(html) {
+  const table = String(html || "").match(/id=["']increaseAmount_stage["'][\s\S]*?<table\b[\s\S]*?<\/table>/i)?.[0];
+  if (!table) throw new Error("fund stage performance table not found");
+
+  const rows = Array.from(table.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)).map((m) => cellsOf(m[0]));
+  const periods = (rows[0] || []).slice(1).filter(Boolean);
+  const byPeriod = periods.map((period) => ({ period }));
+
+  for (const row of rows.slice(1)) {
+    const key = rowKey(row[0] || "");
+    if (!key) continue;
+    row.slice(1).forEach((value, index) => {
+      if (!byPeriod[index]) return;
+      byPeriod[index][key] = value;
+      if (key === "peerRank") {
+        Object.assign(byPeriod[index], parseRank(value));
+      }
+    });
+  }
+
+  return byPeriod;
+}
+
+export async function fetchFundStagePerformance(fundCode, { fetchFn = fetch } = {}) {
+  if (!/^\d{6}$/.test(String(fundCode))) throw new Error(`invalid fund code: ${fundCode}`);
+  const res = await fetchFn(`https://fund.eastmoney.com/${fundCode}.html`, { headers: FUND_PAGE_HEADERS });
+  if (!res.ok) throw new Error(`fund page request failed: ${res.status}`);
+  const html = await res.text();
+  return parseFundStagePerformance(html);
+}
+
+async function readCache(cacheFile) {
+  if (!cacheFile) return { funds: {} };
+  try {
+    const parsed = JSON.parse(await readFile(cacheFile, "utf-8"));
+    return parsed?.funds ? parsed : { funds: {} };
+  } catch {
+    return { funds: {} };
+  }
+}
+
+async function writeCache(cacheFile, cache) {
+  if (!cacheFile) return;
+  await writeFile(cacheFile, JSON.stringify(cache, null, 2), "utf-8");
+}
+
+async function getCachedStagePerformance(fundCode, { cacheFile, fetchFn, now, ttlMs }) {
+  const cache = await readCache(cacheFile);
+  const entry = cache.funds[fundCode];
+  const oneMonth = entry?.periods?.find((p) => p.period === PERIOD_1M);
+  if (entry && now() - entry.ts < ttlMs && Array.isArray(entry.periods) && oneMonth?.rank && oneMonth?.sc) {
+    return { periods: entry.periods, cached: true };
+  }
+  const periods = await fetchFundStagePerformance(fundCode, { fetchFn });
+  cache.funds[fundCode] = { ts: now(), periods };
+  await writeCache(cacheFile, cache);
+  return { periods, cached: false };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchFundRanksFromTtskill(runTtskill, fundCodes, { chunk = 40 } = {}) {
   const ranks = {};
   for (let i = 0; i < fundCodes.length; i += chunk) {
     const codes = fundCodes.slice(i, i + chunk).join(",");
@@ -10,6 +117,29 @@ export async function fetchFundRanks(runTtskill, fundCodes, { chunk = 40 } = {})
         ranks[d.fundCode] = { rank: String(d.sylRank_y), sc: String(d.sylNum_y) };
       }
     }
+  }
+  return ranks;
+}
+
+export async function fetchFundRanks(runTtskill, fundCodes, {
+  cacheFile,
+  fetchFn = fetch,
+  now = Date.now,
+  ttlMs = CACHE_TTL_MS,
+  delayMs = 1000,
+  sleepFn = sleep,
+  chunk = 40,
+} = {}) {
+  const codes = [...new Set((fundCodes || []).filter(Boolean).map(String))];
+  if (!cacheFile) return fetchFundRanksFromTtskill(runTtskill, codes, { chunk });
+
+  const ranks = {};
+  for (let i = 0; i < codes.length; i += 1) {
+    const code = codes[i];
+    const { periods, cached } = await getCachedStagePerformance(code, { cacheFile, fetchFn, now, ttlMs });
+    const oneMonth = periods.find((p) => p.period === PERIOD_1M);
+    if (oneMonth?.rank && oneMonth?.sc) ranks[code] = { rank: oneMonth.rank, sc: oneMonth.sc };
+    if (!cached && delayMs > 0 && i < codes.length - 1) await sleepFn(delayMs);
   }
   return ranks;
 }
