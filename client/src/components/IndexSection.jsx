@@ -1,18 +1,31 @@
 import { useState, useEffect, useCallback } from "react";
 import { Card } from "./ui/card";
-import { Button } from "./ui/button";
-import { Progress } from "./ui/progress";
+import { Skeleton } from "./ui/skeleton";
+import ErrorState from "./ErrorState";
+import SectionHeader from "./SectionHeader";
 import { useIndexSync } from "../hooks/useIndexSync";
 import { useI18n } from "../i18n.js";
 
 export default function IndexSection() {
   const { t, locale } = useI18n();
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const loadCache = useCallback(async () => {
-    const res = await fetch("/api/index");
-    const d = await res.json();
-    if (!d.empty) setData(d);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/index");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      if (!d.empty) setData(d);
+      else setData(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const { syncing, progress, statusText, doSync } = useIndexSync(loadCache);
@@ -28,21 +41,25 @@ export default function IndexSection() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">{t("importantIndex")}</h2>
-          <p className="text-xs text-muted-foreground">{t("lastClose")}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {syncing && <Progress value={progress} className="w-32" />}
-          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
-          <Button size="sm" onClick={doSync} disabled={syncing}>
-            {syncing ? t("syncing") : t("syncIndex")}
-          </Button>
-        </div>
-      </div>
+      <SectionHeader
+        title={t("importantIndex")}
+        subtitle={t("lastClose")}
+        syncing={syncing}
+        progress={progress}
+        statusText={statusText}
+        syncLabel={t("syncIndex")}
+        onSync={doSync}
+      />
 
-      {data?.groups ? (
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadCache} />
+      ) : data?.groups ? (
         <div className="space-y-6">
           {data.groups.map((g) => (
             <div key={g.name}>

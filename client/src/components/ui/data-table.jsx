@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useI18n } from "../../i18n.js";
 import {
   useReactTable,
@@ -27,10 +28,15 @@ export default function DataTable({ columns, data, searchPlaceholder, pageSize =
     initialState: { pagination: { pageSize } },
   });
 
+  const pageBtn =
+    "inline-flex items-center justify-center rounded-md text-xs font-medium h-8 w-8 border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50";
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <input
+          type="search"
+          aria-label={t("search")}
           placeholder={searchPlaceholder || t("search")}
           value={globalFilter ?? ""}
           onChange={(e) => setGlobalFilter(e.target.value)}
@@ -40,7 +46,7 @@ export default function DataTable({ columns, data, searchPlaceholder, pageSize =
           {t("totalRows", { count: table.getFilteredRowModel().rows.length })}
         </span>
       </div>
-      <div className="rounded-lg border overflow-hidden">
+      <div className="overflow-hidden rounded-lg border">
         <table className="w-full caption-bottom text-sm">
           <thead className="[&_tr]:border-b">
             {table.getHeaderGroups().map((headerGroup) => (
@@ -63,10 +69,11 @@ export default function DataTable({ columns, data, searchPlaceholder, pageSize =
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
-                          {{
-                            asc: " ↑",
-                            desc: " ↓",
-                          }[header.column.getIsSorted()] ?? null}
+                          {header.column.getCanSort() &&
+                            ({
+                              asc: <ArrowUp className="h-3 w-3" />,
+                              desc: <ArrowDown className="h-3 w-3" />,
+                            }[header.column.getIsSorted()] ?? <ArrowUpDown className="h-3 w-3 opacity-40" />)}
                         </div>
                       )}
                     </th>
@@ -104,33 +111,17 @@ export default function DataTable({ columns, data, searchPlaceholder, pageSize =
           {t("pageInfo", { current: table.getState().pagination.pageIndex + 1, total: table.getPageCount() })}
         </div>
         <div className="flex items-center gap-1">
-          <button
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium h-8 w-8 border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-            onClick={() => table.setPageIndex(0)}
-            disabled={!table.getCanPreviousPage()}
-          >
-            ⟨⟨
+          <button className={pageBtn} onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()} aria-label={t("firstPage")}>
+            <ChevronsLeft className="h-3.5 w-3.5" />
           </button>
-          <button
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium h-8 w-8 border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
-          >
-            ⟨
+          <button className={pageBtn} onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} aria-label={t("prevPage")}>
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <button
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium h-8 w-8 border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-          >
-            ⟩
+          <button className={pageBtn} onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} aria-label={t("nextPage")}>
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
-          <button
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium h-8 w-8 border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-            disabled={!table.getCanNextPage()}
-          >
-            ⟩⟩
+          <button className={pageBtn} onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()} aria-label={t("lastPage")}>
+            <ChevronsRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

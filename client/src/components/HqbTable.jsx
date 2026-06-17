@@ -22,14 +22,7 @@ export default function HqbTable({ hqb }) {
       accessorKey: "fundName",
       header: t("fundName"),
       size: 250,
-      cell: ({ row }) => (
-        <span className="font-medium">
-          {row.original.fundName}
-          <span className="ml-2 inline-flex items-center rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-            {t("hqb")}
-          </span>
-        </span>
-      ),
+      cell: ({ row }) => <span className="font-medium">{row.original.fundName}</span>,
     },
     {
       accessorKey: "fundCode",

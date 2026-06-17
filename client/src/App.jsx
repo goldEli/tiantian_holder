@@ -7,12 +7,16 @@ import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
 import ThemeToggle from "./components/ThemeToggle";
 import LanguageToggle from "./components/LanguageToggle";
+import ErrorState from "./components/ErrorState";
 import { Button } from "./components/ui/button";
 import { Progress } from "./components/ui/progress";
 import { Separator } from "./components/ui/separator";
-import { TooltipProvider } from "./components/ui/tooltip";
+import { Skeleton } from "./components/ui/skeleton";
+import { Card } from "./components/ui/card";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "./components/ui/tooltip";
 import { useSync } from "./hooks/useSync";
 import { useI18n } from "./i18n.js";
+import { fmtMoney, dailyFmt, moneyVal } from "./utils";
 import {
   LayoutDashboard,
   BarChart3,
@@ -23,6 +27,11 @@ import {
   RefreshCw,
   PanelLeftClose,
   PanelLeft,
+  Menu,
+  X,
+  ArrowRight,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -34,16 +43,171 @@ const NAV_ITEMS = [
   { id: "ration", labelKey: "rationPlans", icon: CalendarClock },
 ];
 
+function NavList({ activeTab, setActiveTab, collapsed, t, onNavigate }) {
+  return (
+    <nav className="flex-1 space-y-1 px-2 py-3">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const isActive = activeTab === item.id;
+        return (
+          <button
+            key={item.id}
+            onClick={() => {
+              setActiveTab(item.id);
+              onNavigate?.();
+            }}
+            className={
+              "relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
+              (isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground")
+            }
+            title={collapsed ? t(item.labelKey) : undefined}
+          >
+            {isActive && <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r bg-primary" />}
+            <Icon className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>{t(item.labelKey)}</span>}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SidebarControls({ collapsed, t, setCollapsed }) {
+  return (
+    <div className="space-y-2 px-2 py-3">
+      <ThemeToggle collapsed={collapsed} />
+      <LanguageToggle collapsed={collapsed} />
+      <button
+        onClick={() => setCollapsed((v) => !v)}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 transition-colors"
+        title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
+      >
+        {collapsed ? (
+          <PanelLeft className="h-4 w-4 shrink-0" />
+        ) : (
+          <PanelLeftClose className="h-4 w-4 shrink-0" />
+        )}
+        {!collapsed && <span>{t("collapseSidebar")}</span>}
+      </button>
+    </div>
+  );
+}
+
+function OverviewDashboard({ data, setActiveTab }) {
+  const { t } = useI18n();
+  if (!data) {
+    return <div className="py-12 text-center text-muted-foreground">{t("overviewNoHoldings")}</div>;
+  }
+
+  const funds = (data.list || []).filter((f) => f.ptype === "fund");
+  const hqbCount = data.hqb?.totalCount || data.hqb?.holds?.length || 0;
+  const dailySum = funds.reduce((acc, f) => acc + (moneyVal(f.dailyProfit) || 0), 0);
+  const topFunds = [...funds]
+    .sort((a, b) => (moneyVal(b.assetValue) || 0) - (moneyVal(a.assetValue) || 0))
+    .slice(0, 5);
+
+  const quickLinks = [
+    { id: "index", icon: BarChart3, labelKey: "marketIndex" },
+    { id: "recommend", icon: Sparkles, labelKey: "overviewRecommendTop" },
+    { id: "ration", icon: CalendarClock, labelKey: "overviewActivePlans" },
+    { id: "hqb", icon: Landmark, labelKey: "hqb" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {data.total && <Summary total={data.total} />}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="p-4 lg:col-span-2">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold">{t("overviewFundsTop")}</h3>
+            <Button variant="ghost" size="sm" onClick={() => setActiveTab("funds")}>
+              {t("viewAll")}
+              <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
+          {topFunds.length ? (
+            <div className="space-y-1">
+              {topFunds.map((f) => {
+                const dv = moneyVal(f.dailyProfit);
+                const cls = dv > 0 ? "text-profit" : dv < 0 ? "text-loss" : "text-muted-foreground";
+                return (
+                  <div key={f.fundCode} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/50">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">{f.fundName}</div>
+                      <div className="text-xs text-muted-foreground">{f.fundCode}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-4">
+                      <span className="text-sm tabular-nums">{fmtMoney(f.assetValue)}</span>
+                      <span className={"flex w-20 items-center justify-end gap-0.5 text-sm tabular-nums " + cls}>
+                        {dv > 0 ? <TrendingUp className="h-3 w-3" /> : dv < 0 ? <TrendingDown className="h-3 w-3" /> : null}
+                        {dailyFmt(f.dailyProfit)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-xs text-muted-foreground">{t("noFundHoldings")}</div>
+          )}
+        </Card>
+
+        <div className="space-y-4">
+          <Card className="p-4">
+            <div className="text-xs text-muted-foreground">{t("overviewDailyProfit")}</div>
+            <div className={"mt-1 text-2xl font-bold tabular-nums " + (dailySum > 0 ? "text-profit" : dailySum < 0 ? "text-loss" : "")}>
+              {dailySum > 0 ? "+" : ""}{fmtMoney(dailySum)}
+            </div>
+            <div className="mt-2 text-xs text-muted-foreground">
+              {funds.length} {t("unitFunds")} · {hqbCount} {t("hqb")}
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-2 gap-3">
+            {quickLinks.map(({ id, icon: Icon, labelKey }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className="flex flex-col items-start gap-2 rounded-xl border bg-card p-3 text-left transition-colors hover:bg-muted/50"
+              >
+                <Icon className="h-4 w-4 text-muted-foreground" />
+                <span className="text-xs font-medium">{t(labelKey)}</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const { t, locale } = useI18n();
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const loadCache = useCallback(async () => {
-    const res = await fetch("/api/holdings");
-    const d = await res.json();
-    if (!d.empty) setData(d);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/holdings");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      if (!d.empty) setData(d);
+      else setData(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const { syncing, progress, statusText, doSync } = useSync(loadCache);
@@ -66,17 +230,15 @@ function App() {
       ")"
     : t("notSynced");
 
+  const sidebarClass =
+    "flex flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-200 " +
+    (collapsed ? "w-16" : "w-56");
+
   return (
     <TooltipProvider>
       <div className="flex h-screen overflow-hidden">
-        {/* Sidebar */}
-        <aside
-          className={
-            "flex flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-200 " +
-            (collapsed ? "w-16" : "w-56")
-          }
-        >
-          {/* Logo area */}
+        {/* Desktop sidebar */}
+        <aside className={"hidden lg:flex " + sidebarClass}>
           <div className="flex items-center gap-3 px-4 py-5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">
               {t("appLogo")}
@@ -85,73 +247,88 @@ function App() {
               <span className="whitespace-nowrap text-sm font-semibold">{t("appName")}</span>
             )}
           </div>
-
           <Separator />
-
-          {/* Nav items */}
-          <nav className="flex-1 space-y-1 px-2 py-3">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={
-                    "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
-                    (isActive
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground")
-                  }
-                  title={collapsed ? t(item.labelKey) : undefined}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span>{t(item.labelKey)}</span>}
-                </button>
-              );
-            })}
-          </nav>
-
+          <NavList
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            collapsed={collapsed}
+            t={t}
+          />
           <Separator />
-
-          {/* Bottom controls */}
-          <div className="space-y-2 px-2 py-3">
-            <ThemeToggle collapsed={collapsed} />
-            <LanguageToggle collapsed={collapsed} />
-            <button
-              onClick={() => setCollapsed((v) => !v)}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 transition-colors"
-              title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
-            >
-              {collapsed ? (
-                <PanelLeft className="h-4 w-4 shrink-0" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4 shrink-0" />
-              )}
-              {!collapsed && <span>{t("collapseSidebar")}</span>}
-            </button>
-          </div>
+          <SidebarControls collapsed={collapsed} t={t} setCollapsed={setCollapsed} />
         </aside>
+
+        {/* Mobile drawer */}
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <div
+              className="absolute inset-0 bg-black/40"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden
+            />
+            <aside className={"absolute inset-y-0 left-0 flex flex-col bg-sidebar text-sidebar-foreground shadow-xl " + (collapsed ? "w-16" : "w-56")}>
+              <div className="flex items-center justify-between gap-3 px-4 py-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-sm font-bold">
+                    {t("appLogo")}
+                  </div>
+                  {!collapsed && (
+                    <span className="truncate text-sm font-semibold">{t("appName")}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  aria-label={t("collapseSidebar")}
+                  className="rounded-md p-1 text-sidebar-foreground/70 hover:bg-sidebar-accent/50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <Separator />
+              <NavList
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                collapsed={collapsed}
+                t={t}
+                onNavigate={() => setMobileOpen(false)}
+              />
+              <Separator />
+              <SidebarControls collapsed={collapsed} t={t} setCollapsed={setCollapsed} />
+            </aside>
+          </div>
+        )}
 
         {/* Main content */}
         <main className="flex-1 overflow-auto">
           {/* Top bar */}
-          <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 backdrop-blur px-6 py-3">
-            <div className="flex items-center gap-4">
+          <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 backdrop-blur px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setMobileOpen(true)}
+                aria-label={t("menu")}
+                className="rounded-md p-1.5 text-foreground/70 hover:bg-muted lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
               <h1 className="text-lg font-semibold">
                 {t(NAV_ITEMS.find((n) => n.id === activeTab)?.labelKey || "overview")}
               </h1>
               {isFresh !== undefined && (
-                <span
-                  className={
-                    "inline-flex h-2 w-2 rounded-full " + (isFresh ? "bg-emerald-500" : "bg-amber-500")
-                  }
-                />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      className={
+                        "inline-flex h-2 w-2 rounded-full " + (isFresh ? "bg-emerald-500" : "bg-amber-500")
+                      }
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent>{isFresh ? t("dataFresh") : t("dataStale")}</TooltipContent>
+                </Tooltip>
               )}
             </div>
             <div className="flex items-center gap-3">
-              {syncing && <Progress value={progress} className="w-32" />}
-              {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
+              {syncing && <Progress value={progress} className="hidden w-32 sm:block" />}
+              {statusText && <span className="hidden text-xs text-muted-foreground sm:inline">{statusText}</span>}
               <Button size="sm" onClick={doSync} disabled={syncing}>
                 <RefreshCw className={"mr-1.5 h-3.5 w-3.5 " + (syncing ? "animate-spin" : "")} />
                 {syncing ? t("syncing") : t("syncData")}
@@ -160,48 +337,73 @@ function App() {
           </header>
 
           {/* Content area */}
-          <div className="p-6">
-            {activeTab === "overview" && (
-              <div className="space-y-6">
-                {data && <Summary total={data.total} />}
-              </div>
-            )}
+          <div className="p-4 sm:p-6">
+            {activeTab === "overview" &&
+              (loading ? (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+                    {Array.from({ length: 7 }).map((_, i) => (
+                      <Skeleton key={i} className="h-20" />
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <Skeleton className="h-64 lg:col-span-2" />
+                    <Skeleton className="h-64" />
+                  </div>
+                </div>
+              ) : error ? (
+                <ErrorState message={error} onRetry={loadCache} />
+              ) : (
+                <OverviewDashboard data={data} setActiveTab={setActiveTab} />
+              ))}
 
             {activeTab === "index" && <IndexSection />}
 
-            {activeTab === "funds" && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold">{t("fundHoldings")}</h2>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {funds.length} {t("unitFunds")}
-                  </span>
+            {activeTab === "funds" &&
+              (loading ? (
+                <Skeleton className="h-96" />
+              ) : error ? (
+                <ErrorState message={error} onRetry={loadCache} />
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-semibold">{t("fundHoldings")}</h2>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {funds.length} {t("unitFunds")}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border bg-card p-4">
+                    {data && <FundTable list={data.list} ranks={data.ranks} />}
+                  </div>
                 </div>
-                <div className="rounded-xl border bg-card p-4">
-                  {data && <FundTable list={data.list} ranks={data.ranks} />}
-                </div>
-              </div>
-            )}
+              ))}
 
-            {activeTab === "hqb" && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold">{t("hqbDetails")}</h2>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {hqbCount} {t("unitFunds")}
-                  </span>
+            {activeTab === "hqb" &&
+              (loading ? (
+                <Skeleton className="h-96" />
+              ) : error ? (
+                <ErrorState message={error} onRetry={loadCache} />
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-semibold">{t("hqbDetails")}</h2>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {hqbCount} {t("unitFunds")}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border bg-card p-4">
+                    {data && <HqbTable hqb={data.hqb} />}
+                  </div>
                 </div>
-                <div className="rounded-xl border bg-card p-4">
-                  {data && <HqbTable hqb={data.hqb} />}
-                </div>
-              </div>
-            )}
+              ))}
 
             {activeTab === "recommend" && <RecommendSection />}
 
             {activeTab === "ration" && <RationSection />}
 
-            <div className="mt-6 text-right text-xs text-muted-foreground">{timestamp}</div>
+            {activeTab !== "index" && activeTab !== "recommend" && activeTab !== "ration" && (
+              <div className="mt-6 text-right text-xs text-muted-foreground">{timestamp}</div>
+            )}
           </div>
         </main>
       </div>

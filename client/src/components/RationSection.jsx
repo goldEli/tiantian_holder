@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import RationTable from "./RationTable";
-import { Button } from "./ui/button";
-import { Progress } from "./ui/progress";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 import { Card } from "./ui/card";
+import { Skeleton } from "./ui/skeleton";
+import ErrorState from "./ErrorState";
+import SectionHeader from "./SectionHeader";
 import { fmtMoney } from "../utils";
 import { useRationSync } from "../hooks/useRationSync";
 import { useI18n } from "../i18n.js";
@@ -17,13 +18,24 @@ const DEFAULT_STATES = [
 export default function RationSection() {
   const { t, locale } = useI18n();
   const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("active");
 
   const loadCache = useCallback(async () => {
-    const res = await fetch("/api/ration");
-    const d = await res.json();
-    if (!d.empty) setData(d);
-    else setData({ empty: true, states: d.states });
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ration");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      if (!d.empty) setData(d);
+      else setData({ empty: true, states: d.states });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const { syncing, progress, statusText, doSync } = useRationSync(loadCache);
@@ -39,63 +51,71 @@ export default function RationSection() {
     : t("rationNotSynced");
 
   const activeState = states.find((s) => s.id === activeTab) || states[0];
-  const items = data?.byState?.[activeState?.id] || [];
   const totals = data?.totals;
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">{t("rationPlans")}</h2>
-          <p className="text-xs text-muted-foreground">
-            {totals?.count != null ? t("activeCount", { count: totals.count }) : t("myPlans")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {syncing && <Progress value={progress} className="w-32" />}
-          {statusText && <span className="text-xs text-muted-foreground">{statusText}</span>}
-          <Button size="sm" onClick={doSync} disabled={syncing}>
-            {syncing ? t("syncing") : t("syncRation")}
-          </Button>
-        </div>
-      </div>
+      <SectionHeader
+        title={t("rationPlans")}
+        subtitle={totals?.count != null ? t("activeCount", { count: totals.count }) : t("myPlans")}
+        syncing={syncing}
+        progress={progress}
+        statusText={statusText}
+        syncLabel={t("syncRation")}
+        onSync={doSync}
+      />
 
-      {totals && (
-        <div className="grid grid-cols-3 gap-3">
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">{t("activePlans")}</div>
-            <div className="mt-1 text-lg font-bold">{totals.count} {t("unitPlans")}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">{t("consecutiveRation")}</div>
-            <div className="mt-1 text-lg font-bold">{totals.consecutiveDays} {t("unitDays")}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs text-muted-foreground">{t("monthlyRation")}</div>
-            <div className="mt-1 text-lg font-bold tabular-nums">¥ {fmtMoney(totals.monthlyAmount)}</div>
-          </Card>
+      {loading ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
+          <Skeleton className="h-64" />
         </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadCache} />
+      ) : (
+        <>
+          {totals && (
+            <div className="grid grid-cols-3 gap-3">
+              <Card className="p-3">
+                <div className="text-xs text-muted-foreground">{t("activePlans")}</div>
+                <div className="mt-1 text-lg font-bold">{totals.count} {t("unitPlans")}</div>
+              </Card>
+              <Card className="p-3">
+                <div className="text-xs text-muted-foreground">{t("consecutiveRation")}</div>
+                <div className="mt-1 text-lg font-bold">{totals.consecutiveDays} {t("unitDays")}</div>
+              </Card>
+              <Card className="p-3">
+                <div className="text-xs text-muted-foreground">{t("monthlyRation")}</div>
+                <div className="mt-1 text-lg font-bold tabular-nums">¥ {fmtMoney(totals.monthlyAmount)}</div>
+              </Card>
+            </div>
+          )}
+
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              {states.map((s) => (
+                <TabsTrigger key={s.id} value={s.id}>
+                  {t(s.id)}
+                  {data?.byState?.[s.id]?.length ? " (" + data.byState[s.id].length + ")" : ""}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {states.map((s) => (
+              <TabsContent key={s.id} value={s.id}>
+                {data?.empty ? (
+                  <div className="py-12 text-center text-muted-foreground">{t("noRationData")}</div>
+                ) : (
+                  <RationTable items={data?.byState?.[s.id] || []} stateLabel={t(s.id)} ranks={data?.ranks} />
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
+        </>
       )}
-
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          {states.map((s) => (
-            <TabsTrigger key={s.id} value={s.id}>
-              {t(s.id)}
-              {data?.byState?.[s.id]?.length ? " (" + data.byState[s.id].length + ")" : ""}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {states.map((s) => (
-          <TabsContent key={s.id} value={s.id}>
-            {data?.empty ? (
-              <div className="py-12 text-center text-muted-foreground">{t("noRationData")}</div>
-            ) : (
-              <RationTable items={data?.byState?.[s.id] || []} stateLabel={t(s.id)} ranks={data?.ranks} />
-            )}
-          </TabsContent>
-        ))}
-      </Tabs>
 
       <div className="text-right text-xs text-muted-foreground">{timestamp}</div>
     </section>
