@@ -43,5 +43,5 @@ export default function HqbTable({ hqb }) {
     },
   ];
 
-  return <DataTable columns={columns} data={hqb.holds} searchPlaceholder={t("searchHqb")} />;
+  return <DataTable columns={columns} data={hqb.holds} searchPlaceholder={t("searchHqb")} exportFilename="hqb-holdings.csv" />;
 }

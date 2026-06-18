@@ -1,4 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
+
+const VALID_TABS = ["overview", "index", "funds", "hqb", "recommend", "ration"];
+
+function readHashTab() {
+  const h = (typeof window !== "undefined" && window.location.hash || "").replace(/^#/, "");
+  return VALID_TABS.includes(h) ? h : "overview";
+}
 import Summary from "./components/Summary";
 import IndexSection from "./components/IndexSection";
 import FundTable from "./components/FundTable";
@@ -14,6 +21,7 @@ import { Separator } from "./components/ui/separator";
 import { Skeleton } from "./components/ui/skeleton";
 import { Card } from "./components/ui/card";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "./components/ui/tooltip";
+import { Donut, DonutLegend } from "./components/ui/charts";
 import { useSync } from "./hooks/useSync";
 import { useI18n } from "./i18n.js";
 import { fmtMoney, dailyFmt, moneyVal } from "./utils";
@@ -32,7 +40,18 @@ import {
   ArrowRight,
   TrendingUp,
   TrendingDown,
+  PieChart,
+  AlertTriangle,
 } from "lucide-react";
+
+const ALLOCATION_KEYS = [
+  { key: "fund", labelKey: "fundAssets", color: "var(--color-chart-1)" },
+  { key: "hqb", labelKey: "hqb", color: "var(--color-chart-2)" },
+  { key: "tg", labelKey: "tgAssets", color: "var(--color-chart-3)" },
+  { key: "gdlc", labelKey: "wealthAssets", color: "var(--color-chart-4)" },
+  { key: "pension", labelKey: "pensionAssets", color: "var(--color-chart-5)" },
+  { key: "gold", labelKey: "goldAssets", color: "var(--color-primary)" },
+];
 
 const NAV_ITEMS = [
   { id: "overview", labelKey: "overview", icon: LayoutDashboard },
@@ -104,9 +123,19 @@ function OverviewDashboard({ data, setActiveTab }) {
   const funds = (data.list || []).filter((f) => f.ptype === "fund");
   const hqbCount = data.hqb?.totalCount || data.hqb?.holds?.length || 0;
   const dailySum = funds.reduce((acc, f) => acc + (moneyVal(f.dailyProfit) || 0), 0);
-  const topFunds = [...funds]
-    .sort((a, b) => (moneyVal(b.assetValue) || 0) - (moneyVal(a.assetValue) || 0))
-    .slice(0, 5);
+
+  const withDaily = funds
+    .map((f) => ({ f, dv: moneyVal(f.dailyProfit) || 0 }))
+    .filter((x) => Number.isFinite(x.dv) && x.dv !== 0);
+  const gainers = [...withDaily].sort((a, b) => b.dv - a.dv).slice(0, 4);
+  const losers = [...withDaily].sort((a, b) => a.dv - b.dv).slice(0, 4);
+
+  const total = data.total || {};
+  const totalVal = moneyVal(total.total) || 0;
+  const donutData = ALLOCATION_KEYS.map(({ key, labelKey, color }) => {
+    const v = moneyVal(total[key]) || 0;
+    return { key, label: t(labelKey), value: v, color };
+  }).filter((d) => d.value > 0);
 
   const quickLinks = [
     { id: "index", icon: BarChart3, labelKey: "marketIndex" },
@@ -115,40 +144,80 @@ function OverviewDashboard({ data, setActiveTab }) {
     { id: "hqb", icon: Landmark, labelKey: "hqb" },
   ];
 
+  const renderMoverRow = ({ f, dv }) => {
+    const cls = dv > 0 ? "text-profit" : dv < 0 ? "text-loss" : "text-muted-foreground";
+    return (
+      <div key={f.fundCode} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/50">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">{f.fundName}</div>
+          <div className="text-xs text-muted-foreground">{f.fundCode}</div>
+        </div>
+        <span className={"flex w-24 items-center justify-end gap-0.5 text-sm tabular-nums " + cls}>
+          {dv > 0 ? <TrendingUp className="h-3 w-3" /> : dv < 0 ? <TrendingDown className="h-3 w-3" /> : null}
+          {dailyFmt(f.dailyProfit)}
+        </span>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {data.total && <Summary total={data.total} />}
 
+      {data.cached === false && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>{t("overviewStaleBanner")}</span>
+          <Button variant="ghost" size="sm" className="ml-auto h-6 px-2 text-xs" onClick={() => setActiveTab("overview")}>
+            {t("syncData")}
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <PieChart className="h-4 w-4 text-muted-foreground" />
+            <h3 className="text-sm font-semibold">{t("overviewAllocation")}</h3>
+          </div>
+          {donutData.length ? (
+            <div className="flex items-center gap-4">
+              <Donut data={donutData} size={140} thickness={20} centerLabel={fmtMoney(totalVal)} centerSub={t("totalAssets")} />
+              <div className="min-w-0 flex-1">
+                <DonutLegend data={donutData} />
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-xs text-muted-foreground">{t("noFundHoldings")}</div>
+          )}
+        </Card>
+
         <Card className="p-4 lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold">{t("overviewFundsTop")}</h3>
+            <h3 className="text-sm font-semibold">{t("overviewTopMovers")}</h3>
             <Button variant="ghost" size="sm" onClick={() => setActiveTab("funds")}>
               {t("viewAll")}
               <ArrowRight className="ml-1 h-3.5 w-3.5" />
             </Button>
           </div>
-          {topFunds.length ? (
-            <div className="space-y-1">
-              {topFunds.map((f) => {
-                const dv = moneyVal(f.dailyProfit);
-                const cls = dv > 0 ? "text-profit" : dv < 0 ? "text-loss" : "text-muted-foreground";
-                return (
-                  <div key={f.fundCode} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted/50">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{f.fundName}</div>
-                      <div className="text-xs text-muted-foreground">{f.fundCode}</div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-4">
-                      <span className="text-sm tabular-nums">{fmtMoney(f.assetValue)}</span>
-                      <span className={"flex w-20 items-center justify-end gap-0.5 text-sm tabular-nums " + cls}>
-                        {dv > 0 ? <TrendingUp className="h-3 w-3" /> : dv < 0 ? <TrendingDown className="h-3 w-3" /> : null}
-                        {dailyFmt(f.dailyProfit)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+          {gainers.length || losers.length ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 text-xs font-medium text-profit">{t("overviewTopGainers")}</div>
+                <div className="space-y-1">
+                  {gainers.length ? gainers.map(renderMoverRow) : (
+                    <div className="py-4 text-center text-xs text-muted-foreground">{t("overviewNoMovers")}</div>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="mb-1 text-xs font-medium text-loss">{t("overviewTopLosers")}</div>
+                <div className="space-y-1">
+                  {losers.length ? losers.map(renderMoverRow) : (
+                    <div className="py-4 text-center text-xs text-muted-foreground">{t("overviewNoMovers")}</div>
+                  )}
+                </div>
+              </div>
             </div>
           ) : (
             <div className="py-8 text-center text-xs text-muted-foreground">{t("noFundHoldings")}</div>
@@ -190,7 +259,20 @@ function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTabState] = useState(readHashTab);
+
+  useEffect(() => {
+    const onHashChange = () => setActiveTabState(readHashTab());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const setActiveTab = useCallback((tab) => {
+    setActiveTabState(tab);
+    if (typeof window !== "undefined" && window.location.hash.replace(/^#/, "") !== tab) {
+      window.history.replaceState(null, "", "#" + tab);
+    }
+  }, []);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 

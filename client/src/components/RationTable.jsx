@@ -2,6 +2,12 @@ import { fmtMoney } from "../utils";
 import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
 import FundCodeLink from "./FundCodeLink";
+import { PercentileBar } from "./ui/charts";
+
+function Glyph({ v }) {
+  if (v == null || Number.isNaN(v) || v === 0) return null;
+  return v > 0 ? <span className="mr-0.5 text-profit">▲</span> : <span className="mr-0.5 text-loss">▼</span>;
+}
 
 function isNil(v) {
   return v == null || v === "null" || v === "";
@@ -33,19 +39,6 @@ function rateFmt(v) {
   const n = parseFloat(v);
   if (isNaN(n)) return "--";
   return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
-}
-
-function rankClass(rank, sc) {
-  if (!rank || !sc) return "text-muted-foreground";
-  const pct = (parseInt(rank) / parseInt(sc)) * 100;
-  if (pct <= 20) return "text-profit font-semibold";
-  if (pct <= 50) return "text-primary";
-  return "text-muted-foreground";
-}
-
-function rankFmt(rank, sc) {
-  if (!rank || !sc) return "--";
-  return rank + "/" + sc;
 }
 
 function rankPct(rank, sc) {
@@ -119,36 +112,38 @@ export default function RationTable({ items, stateLabel, ranks }) {
     {
       accessorKey: "profit",
       header: t("profit"),
-      size: 100,
+      size: 110,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profit) || 0,
       cell: ({ row }) => {
         const it = byPlanId.get(row.original.planId);
-        return <span className={profitClass(it?.profit)}>{profitFmt(it?.profit)}</span>;
+        const n = parseFloat(it?.profit);
+        return <span className={profitClass(it?.profit)}><Glyph v={n} />{profitFmt(it?.profit)}</span>;
       },
     },
     {
       accessorKey: "profitRate",
       header: t("profitRate"),
-      size: 100,
+      size: 110,
       meta: { align: "right" },
       accessorFn: (row) => parseFloat(row.profitRate) || 0,
       cell: ({ row }) => {
         const it = byPlanId.get(row.original.planId);
-        return <span className={profitClass(it?.profitRate)}>{rateFmt(it?.profitRate)}</span>;
+        const n = parseFloat(it?.profitRate);
+        return <span className={profitClass(it?.profitRate)}><Glyph v={n} />{rateFmt(it?.profitRate)}</span>;
       },
     },
     {
       id: "rank",
       header: t("oneMonthRank"),
-      size: 100,
+      size: 140,
       meta: { align: "right" },
       accessorFn: (row) => rankPct(ranks?.[row.productCode]?.rank, ranks?.[row.productCode]?.sc),
       cell: ({ row }) => {
         const code = row.original.productCode;
         const rk = ranks?.[code]?.rank;
         const sc = ranks?.[code]?.sc;
-        return <span className={rankClass(rk, sc)}>{rankFmt(rk, sc)}</span>;
+        return <PercentileBar rank={rk} sc={sc} />;
       },
     },
     {
@@ -165,5 +160,5 @@ export default function RationTable({ items, stateLabel, ranks }) {
     },
   ];
 
-  return <DataTable columns={columns} data={items} searchPlaceholder={t("searchRation")} pageSize={50} />;
+  return <DataTable columns={columns} data={items} searchPlaceholder={t("searchRation")} pageSize={50} exportFilename="ration-plans.csv" />;
 }
