@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 
-const VALID_TABS = ["overview", "index", "funds", "hqb", "recommend", "ration"];
+const VALID_TABS = ["overview", "index", "funds", "heatmap", "hqb", "recommend", "ration"];
 
 function readHashTab() {
   const h = (typeof window !== "undefined" && window.location.hash || "").replace(/^#/, "");
@@ -9,6 +9,7 @@ function readHashTab() {
 import Summary from "./components/Summary";
 import IndexSection from "./components/IndexSection";
 import FundTable from "./components/FundTable";
+import FundHeatmap from "./components/FundHeatmap";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
@@ -41,6 +42,7 @@ import {
   TrendingUp,
   TrendingDown,
   PieChart,
+  Grid3x3,
   AlertTriangle,
 } from "lucide-react";
 
@@ -57,6 +59,7 @@ const NAV_ITEMS = [
   { id: "overview", labelKey: "overview", icon: LayoutDashboard },
   { id: "index", labelKey: "marketIndex", icon: BarChart3 },
   { id: "funds", labelKey: "fundHoldings", icon: Wallet },
+  { id: "heatmap", labelKey: "holdingsHeatmap", icon: Grid3x3 },
   { id: "hqb", labelKey: "hqb", icon: Landmark },
   { id: "recommend", labelKey: "recommendations", icon: Sparkles },
   { id: "ration", labelKey: "rationPlans", icon: CalendarClock },
@@ -440,6 +443,25 @@ function App() {
               ))}
 
             {activeTab === "index" && <IndexSection />}
+
+            {activeTab === "heatmap" &&
+              (loading ? (
+                <Skeleton className="h-96" />
+              ) : error ? (
+                <ErrorState message={error} onRetry={loadCache} />
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-semibold">{t("holdingsHeatmap")}</h2>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {funds.length} {t("unitFunds")}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border bg-card p-4">
+                    {data && <FundHeatmap list={data.list} total={moneyVal(data.total?.total) || 0} />}
+                  </div>
+                </div>
+              ))}
 
             {activeTab === "funds" &&
               (loading ? (
