@@ -134,6 +134,19 @@ export default function RationTable({ items, stateLabel, ranks }) {
       },
     },
     {
+      id: "rank1w",
+      header: t("oneWeekRank"),
+      size: 140,
+      meta: { align: "right" },
+      accessorFn: (row) => rankPct(ranks?.[row.productCode]?.rank1w, ranks?.[row.productCode]?.sc1w),
+      cell: ({ row }) => {
+        const code = row.original.productCode;
+        const rk = ranks?.[code]?.rank1w;
+        const sc = ranks?.[code]?.sc1w;
+        return <PercentileBar rank={rk} sc={sc} />;
+      },
+    },
+    {
       id: "rank",
       header: t("oneMonthRank"),
       size: 140,

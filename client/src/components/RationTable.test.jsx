@@ -33,6 +33,15 @@ describe('RationTable', () => {
     expect(screen.getByRole('link', { name: '001' })).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
   });
 
+  it('renders 1-week and 1-month rank column headers', () => {
+    const items = [
+      { planId: 'p1', productCode: '001', productName: 'A' },
+    ];
+    render(<RationTable items={items} stateLabel="进行中" ranks={{ '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100' } }} />);
+    expect(screen.getByRole('columnheader', { name: '近1周排名' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '近1月排名' })).toBeInTheDocument();
+  });
+
   it('shows amountMin~amountMax range when both are present', async () => {
     const items = [
       {
