@@ -7,6 +7,7 @@ const FUND_PAGE_HEADERS = {
 };
 
 const PERIOD_1M = "近1月";
+const PERIOD_1W = "近1周";
 const CACHE_TTL_MS = 12 * 60 * 60_000;
 
 function stripHtml(value) {
@@ -113,9 +114,13 @@ async function fetchFundRanksFromTtskill(runTtskill, fundCodes, { chunk = 40 } =
     const result = await runTtskill("TTFUND_CONDITION_SELECT", "query", body);
     const data = result?.Data || [];
     for (const d of data) {
-      if (d.fundCode && d.sylRank_y && d.sylNum_y) {
-        ranks[d.fundCode] = { rank: String(d.sylRank_y), sc: String(d.sylNum_y) };
+      if (!d.fundCode || !d.sylRank_y || !d.sylNum_y) continue;
+      const entry = { rank: String(d.sylRank_y), sc: String(d.sylNum_y) };
+      if (d.sylRank_w && d.sylNum_w) {
+        entry.rank1w = String(d.sylRank_w);
+        entry.sc1w = String(d.sylNum_w);
       }
+      ranks[d.fundCode] = entry;
     }
   }
   return ranks;
@@ -144,7 +149,15 @@ export async function fetchFundRanks(runTtskill, fundCodes, {
     const code = codes[i];
     const { periods, cached } = await getCachedStagePerformance(code, { cacheFile, fetchFn, now, ttlMs });
     const oneMonth = periods.find((p) => p.period === PERIOD_1M);
-    if (oneMonth?.rank && oneMonth?.sc) ranks[code] = { rank: oneMonth.rank, sc: oneMonth.sc };
+    if (oneMonth?.rank && oneMonth?.sc) {
+      const entry = { rank: oneMonth.rank, sc: oneMonth.sc };
+      const oneWeek = periods.find((p) => p.period === PERIOD_1W);
+      if (oneWeek?.rank && oneWeek?.sc) {
+        entry.rank1w = oneWeek.rank;
+        entry.sc1w = oneWeek.sc;
+      }
+      ranks[code] = entry;
+    }
     if (!cached && delayMs > 0 && i < codes.length - 1) await sleepFn(delayMs);
   }
   return ranks;

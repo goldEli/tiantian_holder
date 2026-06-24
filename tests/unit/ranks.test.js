@@ -60,6 +60,20 @@ describe("fetchFundRanks", () => {
     expect(ranks).toEqual({ "001": { rank: "5", sc: "50" } });
   });
 
+  it("includes 1-week rank/sc when sylRank_w/sylNum_w are present", async () => {
+    const runTtskill = vi.fn(async () => ({
+      Data: [
+        { fundCode: "001", sylRank_y: 5, sylNum_y: 50, sylRank_w: 10, sylNum_w: 50 },
+        { fundCode: "002", sylRank_y: 7, sylNum_y: 50 },
+        { fundCode: "003", sylRank_y: 8, sylNum_y: 50, sylRank_w: 9 },
+      ],
+    }));
+    const ranks = await fetchFundRanks(runTtskill, ["001", "002", "003"]);
+    expect(ranks["001"]).toEqual({ rank: "5", sc: "50", rank1w: "10", sc1w: "50" });
+    expect(ranks["002"]).toEqual({ rank: "7", sc: "50" });
+    expect(ranks["003"]).toEqual({ rank: "8", sc: "50" });
+  });
+
   it("handles empty Data", async () => {
     const runTtskill = vi.fn(async () => ({}));
     const ranks = await fetchFundRanks(runTtskill, ["001"]);
@@ -120,6 +134,28 @@ describe("fetchFundRanks", () => {
 
       await fetchFundRanks(vi.fn(), ["675093"], { cacheFile, fetchFn, now: () => 2000, sleepFn, delayMs: 10 });
       expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("extracts both 1-week and 1-month ranks from stage performance HTML", async () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "rank-cache-"));
+    const cacheFile = path.join(tmp, "rank.cache.json");
+    const fetchFn = vi.fn(async (url) => ({
+      ok: true,
+      text: async () => {
+        const code = url.match(/(\d{6})/)?.[1];
+        const weekRank = code === "675093" ? "1713 | 3182" : "2 | 9";
+        const monthRank = code === "675093" ? "1478 | 3189" : "1 | 9";
+        return `<li id="increaseAmount_stage"><table><tr><th></th><th>近1周</th><th>近1月</th></tr><tr><td>同类排名</td><td>${weekRank}</td><td>${monthRank}</td></tr></table></li>`;
+      },
+    }));
+
+    try {
+      const ranks = await fetchFundRanks(vi.fn(), ["675093", "000001"], { cacheFile, fetchFn, now: () => 1000, sleepFn: vi.fn(async () => {}), delayMs: 0 });
+      expect(ranks["675093"]).toEqual({ rank: "1478", sc: "3189", rank1w: "1713", sc1w: "3182" });
+      expect(ranks["000001"]).toEqual({ rank: "1", sc: "9", rank1w: "2", sc1w: "9" });
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

@@ -73,6 +73,19 @@ export default function FundTable({ list, ranks }) {
       },
     },
     {
+      id: "rank1w",
+      header: t("oneWeekRank"),
+      size: 140,
+      meta: { align: "right" },
+      accessorFn: (row) => rankPct(ranks?.[row.fundCode]?.rank1w, ranks?.[row.fundCode]?.sc1w),
+      cell: ({ row }) => {
+        const code = row.original.fundCode;
+        const rk = ranks?.[code]?.rank1w;
+        const sc = ranks?.[code]?.sc1w;
+        return <PercentileBar rank={rk} sc={sc} />;
+      },
+    },
+    {
       id: "rank",
       header: t("oneMonthRank"),
       size: 140,

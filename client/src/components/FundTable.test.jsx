@@ -60,4 +60,13 @@ describe('FundTable', () => {
     expect(link).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
     expect(link).toHaveAttribute('target', '_blank');
   });
+
+  it('renders 1-week and 1-month rank column headers', () => {
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100' } }} />);
+    expect(screen.getByRole('columnheader', { name: '近1周排名' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '近1月排名' })).toBeInTheDocument();
+  });
 });

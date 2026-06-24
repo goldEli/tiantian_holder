@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { fmtMoney, moneyVal } from "../utils";
 import { useI18n } from "../i18n.js";
 
@@ -117,12 +117,14 @@ function packCircles(items) {
 
 export default function FundHeatmap({ list, total }) {
   const { t, locale } = useI18n();
+  const [removed, setRemoved] = useState(() => new Set());
 
   const bubbles = useMemo(() => {
     const funds = (list || [])
       .filter((f) => f.ptype === "fund")
       .map((f) => ({ f, amount: moneyVal(f.assetValue) || 0 }))
       .filter((x) => x.amount > 0)
+      .filter((x) => !removed.has(x.f.fundCode))
       .sort((a, b) => b.amount - a.amount);
     if (!funds.length) return [];
     const max = funds[0].amount;
@@ -135,7 +137,7 @@ export default function FundHeatmap({ list, total }) {
       return { ...x, r, rank, opacity };
     });
     return packCircles(items);
-  }, [list]);
+  }, [list, removed]);
 
   if (!bubbles.length) {
     return <div className="py-12 text-center text-muted-foreground">{t("noFundHoldings")}</div>;
@@ -160,12 +162,29 @@ export default function FundHeatmap({ list, total }) {
             `#${b.rank}`,
           ].filter(Boolean).join("\n");
           return (
-            <a
+            <g
               key={code}
-              href={`https://fund.eastmoney.com/${code}.html`}
-              target="_blank"
-              rel="noreferrer"
-              className="focus:outline-none"
+              role="button"
+              tabIndex={0}
+              aria-label={`${b.f.fundName} · ${fmtMoney(b.amount)} — ${t("removeFromView")}`}
+              className="cursor-pointer focus:outline-none"
+              onClick={() =>
+                setRemoved((prev) => {
+                  const next = new Set(prev);
+                  next.add(code);
+                  return next;
+                })
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setRemoved((prev) => {
+                    const next = new Set(prev);
+                    next.add(code);
+                    return next;
+                  });
+                }
+              }}
             >
               <circle
                 cx={b.x}
@@ -203,7 +222,7 @@ export default function FundHeatmap({ list, total }) {
                   </text>
                 ));
               })()}
-            </a>
+            </g>
           );
         })}
       </svg>

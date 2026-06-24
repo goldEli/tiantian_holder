@@ -57,7 +57,7 @@ if (process.env.E2E_SEED_CACHE === "1") {
     hqb: fixtures.ACCOUNT_HOLDING.holding_hqb.holding_hqb_result,
     pension: fixtures.ACCOUNT_HOLDING.holding_pension.holding_pension_result,
     gold: fixtures.ACCOUNT_HOLDING.holding_gold.holding_gold_result,
-    ranks: { "001": { rank: "10", sc: "100" }, "002": { rank: "30", sc: "100" } },
+    ranks: { "001": { rank: "10", sc: "100", rank1w: "20", sc1w: "100" }, "002": { rank: "30", sc: "100", rank1w: "40", sc1w: "100" } },
   };
   writeFileSync(cacheFile, JSON.stringify(seed));
 }
