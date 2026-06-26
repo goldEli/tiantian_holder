@@ -1,4 +1,3 @@
-import { escHtml } from "../utils";
 import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
 import FundCodeLink from "./FundCodeLink";
@@ -71,6 +70,20 @@ export default function RecommendTable({ items, periodLabel }) {
       header: t("code"),
       size: 100,
       cell: ({ getValue }) => <FundCodeLink code={getValue()} />,
+    },
+    {
+      accessorKey: "held",
+      header: t("held"),
+      size: 70,
+      meta: { align: "center" },
+      cell: ({ getValue }) => {
+        const held = getValue();
+        return (
+          <span className={"inline-block " + (held ? "text-emerald-500" : "")} title={held ? t("held") : t("notHeld")}>
+            {held ? "✅" : "⬜"}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "company",

@@ -178,6 +178,34 @@ describe("GET /api/recommend", () => {
     expect(res.body.cached).toBe(false);
     expect(res.body.empty).toBeUndefined();
   });
+
+  it("marks recommended funds as held when they appear in holdings", async () => {
+    writeFileSync(cacheFile, JSON.stringify({
+      ts: 1000,
+      list: [
+        { ptype: "fund", fundCode: "001", fundName: "持有基金" },
+        { ptype: "fund", fundCode: "002", fundName: "另一只" },
+        { ptype: "hqb", fundCode: "003", fundName: "活期宝" },
+      ],
+    }));
+    const cached = {
+      ts: 1000,
+      topN: 20,
+      periods: [{ id: "m" }],
+      byPeriod: {
+        m: [
+          { fundCode: "001", fundName: "持有基金" },
+          { fundCode: "003", fundName: "未持有基金" },
+        ],
+      },
+    };
+    writeFileSync(recommendCacheFile, JSON.stringify(cached));
+    const now = () => 1000 + 60_000;
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, recommendCacheFile, now });
+    const res = await request(app).get("/api/recommend");
+    expect(res.body.byPeriod.m[0].held).toBe(true);
+    expect(res.body.byPeriod.m[1].held).toBe(false);
+  });
 });
 
 describe("POST /api/recommend/sync", () => {

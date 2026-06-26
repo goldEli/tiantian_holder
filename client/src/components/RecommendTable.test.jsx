@@ -25,4 +25,38 @@ describe('RecommendTable', () => {
     expect(container.querySelector('table')).toBeTruthy();
     expect(screen.getByRole('link', { name: '001' })).toHaveAttribute('href', 'https://fund.eastmoney.com/001.html');
   });
+
+  it('shows emoji checkbox for held and empty checkbox for not held', () => {
+    const items = [
+      {
+        fundCode: '001',
+        fundName: '已持有基金',
+        company: '某基金',
+        riskLevel: '3',
+        fundLevel: '5',
+        syl: '5.0',
+        rank: '1',
+        sc: '100',
+        held: true,
+      },
+      {
+        fundCode: '002',
+        fundName: '未持有基金',
+        company: '某基金',
+        riskLevel: '3',
+        fundLevel: '5',
+        syl: '3.0',
+        rank: '2',
+        sc: '100',
+        held: false,
+      },
+    ];
+    render(<RecommendTable items={items} periodLabel="近1月" />);
+    expect(screen.getByText('已持仓')).toBeInTheDocument();
+    const rows = screen.getAllByRole('row');
+    const heldRow = rows.find((r) => r.textContent.includes('已持有基金'));
+    const notHeldRow = rows.find((r) => r.textContent.includes('未持有基金'));
+    expect(heldRow.textContent).toContain('✅');
+    expect(notHeldRow.textContent).toContain('⬜');
+  });
 });

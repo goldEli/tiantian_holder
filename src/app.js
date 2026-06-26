@@ -107,13 +107,32 @@ export function createApp({
     }
   });
 
+  async function readHoldingFundCodes() {
+    try {
+      if (!cacheFile || !existsSync(cacheFile)) return new Set();
+      const cached = JSON.parse(await readFile(cacheFile, "utf-8"));
+      return new Set(extractFundCodes(cached.list));
+    } catch {
+      return new Set();
+    }
+  }
+
+  function annotateHeld(items, heldCodes) {
+    return (items || []).map((it) => ({ ...it, held: heldCodes.has(it.fundCode) }));
+  }
+
   app.get("/api/recommend", async (_req, res) => {
     try {
+      const heldCodes = await readHoldingFundCodes();
       if (recommendCacheFile && existsSync(recommendCacheFile)) {
         const cached = JSON.parse(await readFile(recommendCacheFile, "utf-8"));
         const age = now() - cached.ts;
         const fresh = age < recommendTtlMs;
-        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
+        const byPeriod = {};
+        for (const key of Object.keys(cached.byPeriod || {})) {
+          byPeriod[key] = annotateHeld(cached.byPeriod[key], heldCodes);
+        }
+        return res.json({ ...cached, byPeriod, cached: fresh, age_sec: Math.floor(age / 1000) });
       }
       res.json({ cached: false, empty: true, periods: RECOMMEND_PERIODS });
     } catch {
