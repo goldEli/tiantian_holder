@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import FundTable, { rankPct } from './FundTable';
 
 describe('rankPct', () => {
@@ -68,5 +68,26 @@ describe('FundTable', () => {
     render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100' } }} />);
     expect(screen.getByRole('columnheader', { name: '近1周排名' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: '近1月排名' })).toBeInTheDocument();
+  });
+
+  it('sorts 1-month rank ascending on first click (best rank first)', () => {
+    const list = [
+      { ptype: 'fund', fundCode: 'A', fundName: '基金A', assetValue: '1000', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+      { ptype: 'fund', fundCode: 'B', fundName: '基金B', assetValue: '1000', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+      { ptype: 'fund', fundCode: 'C', fundName: '基金C', assetValue: '1000', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = {
+      A: { rank: '50', sc: '100' },
+      B: { rank: '5', sc: '100' },
+    };
+    const { container } = render(<FundTable list={list} ranks={ranks} />,
+    );
+    const header = screen.getByRole('columnheader', { name: '近1月排名' });
+    fireEvent.click(header.querySelector('div'));
+
+    const rows = Array.from(container.querySelectorAll('tbody tr'));
+    expect(rows[0].textContent).toContain('5/100');
+    expect(rows[1].textContent).toContain('50/100');
+    expect(rows[2].textContent).toContain('--');
   });
 });

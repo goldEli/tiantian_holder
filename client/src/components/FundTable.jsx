@@ -77,6 +77,7 @@ export default function FundTable({ list, ranks }) {
       header: t("oneWeekRank"),
       size: 140,
       meta: { align: "right" },
+      sortDescFirst: false,
       accessorFn: (row) => rankPct(ranks?.[row.fundCode]?.rank1w, ranks?.[row.fundCode]?.sc1w),
       cell: ({ row }) => {
         const code = row.original.fundCode;
@@ -90,6 +91,7 @@ export default function FundTable({ list, ranks }) {
       header: t("oneMonthRank"),
       size: 140,
       meta: { align: "right" },
+      sortDescFirst: false,
       accessorFn: (row) => rankPct(ranks?.[row.fundCode]?.rank, ranks?.[row.fundCode]?.sc),
       cell: ({ row }) => {
         const code = row.original.fundCode;
