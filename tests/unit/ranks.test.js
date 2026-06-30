@@ -139,6 +139,30 @@ describe("fetchFundRanks", () => {
     }
   });
 
+  it("extracts 1-week and 1-month stage growth alongside ranks from stage performance HTML", async () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "rank-cache-"));
+    const cacheFile = path.join(tmp, "rank.cache.json");
+    const fetchFn = vi.fn(async (url) => ({
+      ok: true,
+      text: async () => {
+        const code = url.match(/(\d{6})/)?.[1];
+        const weekRank = code === "675093" ? "1713 | 3182" : "2 | 9";
+        const monthRank = code === "675093" ? "1478 | 3189" : "1 | 9";
+        const weekGrowth = code === "675093" ? "-0.01%" : "0.30%";
+        const monthGrowth = code === "675093" ? "0.22%" : "-1.50%";
+        return `<li id="increaseAmount_stage"><table><tr><th></th><th>近1周</th><th>近1月</th></tr><tr><td>阶段涨幅</td><td>${weekGrowth}</td><td>${monthGrowth}</td></tr><tr><td>同类排名</td><td>${weekRank}</td><td>${monthRank}</td></tr></table></li>`;
+      },
+    }));
+
+    try {
+      const ranks = await fetchFundRanks(vi.fn(), ["675093", "000001"], { cacheFile, fetchFn, now: () => 1000, sleepFn: vi.fn(async () => {}), delayMs: 0 });
+      expect(ranks["675093"]).toEqual({ rank: "1478", sc: "3189", rank1w: "1713", sc1w: "3182", growth1m: 0.22, growth1w: -0.01 });
+      expect(ranks["000001"]).toEqual({ rank: "1", sc: "9", rank1w: "2", sc1w: "9", growth1m: -1.5, growth1w: 0.3 });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("extracts both 1-week and 1-month ranks from stage performance HTML", async () => {
     const tmp = mkdtempSync(path.join(tmpdir(), "rank-cache-"));
     const cacheFile = path.join(tmp, "rank.cache.json");

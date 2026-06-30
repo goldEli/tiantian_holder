@@ -81,6 +81,41 @@ describe('FundTable', () => {
     expect(screen.getByRole('columnheader', { name: '近1月排名' })).toBeInTheDocument();
   });
 
+  it('renders 1-week and 1-month stage growth column headers and values', () => {
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const { container } = render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100', growth1m: 0.22, growth1w: -0.01 } }} />);
+    expect(screen.getByRole('columnheader', { name: '近1周涨幅' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '近1月涨幅' })).toBeInTheDocument();
+    expect(container.textContent).toContain('+0.22%');
+    expect(container.textContent).toContain('-0.01%');
+  });
+
+  it('suggests 卖出 when 1m stage growth < 0 regardless of trend', async () => {
+    mockIndexTrend('up');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '100', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = { '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100', growth1m: -0.5, growth1w: 0.3 } };
+    render(<FundTable list={list} ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('卖出')).toBeInTheDocument();
+    });
+  });
+
+  it('suggests 卖出一半 when 1w stage growth < 0 (and 1m not negative)', async () => {
+    mockIndexTrend('up');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '100', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = { '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100', growth1m: 0.5, growth1w: -0.2 } };
+    render(<FundTable list={list} ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('卖出一半')).toBeInTheDocument();
+    });
+  });
+
   it('sorts 1-month rank ascending on first click (best rank first)', () => {
     const list = [
       { ptype: 'fund', fundCode: 'A', fundName: '基金A', assetValue: '1000', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },

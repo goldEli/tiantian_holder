@@ -52,6 +52,17 @@ function rankPct(rank, sc) {
   return rn / sn;
 }
 
+function growthNum(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : -Infinity;
+}
+
+function growthFmt(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "--";
+  return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+}
+
 export default function RationTable({ items, stateLabel, ranks }) {
   const { t } = useI18n();
   const { trend } = useMarketTrend();
@@ -161,6 +172,32 @@ export default function RationTable({ items, stateLabel, ranks }) {
         const rk = ranks?.[code]?.rank;
         const sc = ranks?.[code]?.sc;
         return <PercentileBar rank={rk} sc={sc} />;
+      },
+    },
+    {
+      id: "growth1w",
+      header: t("oneWeekGrowth"),
+      size: 110,
+      meta: { align: "right" },
+      sortDescFirst: true,
+      accessorFn: (row) => growthNum(ranks?.[row.productCode]?.growth1w),
+      cell: ({ row }) => {
+        const v = ranks?.[row.original.productCode]?.growth1w;
+        const n = Number(v);
+        return <span className={profitClass(n)}><Glyph v={n} />{growthFmt(v)}</span>;
+      },
+    },
+    {
+      id: "growth1m",
+      header: t("oneMonthGrowth"),
+      size: 110,
+      meta: { align: "right" },
+      sortDescFirst: true,
+      accessorFn: (row) => growthNum(ranks?.[row.productCode]?.growth1m),
+      cell: ({ row }) => {
+        const v = ranks?.[row.original.productCode]?.growth1m;
+        const n = Number(v);
+        return <span className={profitClass(n)}><Glyph v={n} />{growthFmt(v)}</span>;
       },
     },
     {

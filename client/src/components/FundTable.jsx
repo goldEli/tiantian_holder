@@ -15,6 +15,24 @@ export function rankPct(rank, sc) {
   return rn / sn;
 }
 
+// 阶段涨幅数值：缺失排序到末尾（desc 时返回 -Infinity）。
+function growthNum(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : -Infinity;
+}
+
+function growthFmt(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "--";
+  return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+}
+
+function GrowthCell({ value }) {
+  const n = Number(value);
+  const cls = n > 0 ? "text-profit" : n < 0 ? "text-loss" : "";
+  return <span className={cls}><Glyph v={n} />{growthFmt(value)}</span>;
+}
+
 function Glyph({ v }) {
   if (v == null || Number.isNaN(v) || v === 0) return null;
   return v > 0 ? <span className="mr-0.5 text-profit">▲</span> : <span className="mr-0.5 text-loss">▼</span>;
@@ -103,6 +121,24 @@ export default function FundTable({ list, ranks }) {
         const sc = ranks?.[code]?.sc;
         return <PercentileBar rank={rk} sc={sc} />;
       },
+    },
+    {
+      id: "growth1w",
+      header: t("oneWeekGrowth"),
+      size: 110,
+      meta: { align: "right" },
+      sortDescFirst: true,
+      accessorFn: (row) => growthNum(ranks?.[row.fundCode]?.growth1w),
+      cell: ({ row }) => <GrowthCell value={ranks?.[row.original.fundCode]?.growth1w} />,
+    },
+    {
+      id: "growth1m",
+      header: t("oneMonthGrowth"),
+      size: 110,
+      meta: { align: "right" },
+      sortDescFirst: true,
+      accessorFn: (row) => growthNum(ranks?.[row.fundCode]?.growth1m),
+      cell: ({ row }) => <GrowthCell value={ranks?.[row.original.fundCode]?.growth1m} />,
     },
     {
       id: "suggestion",

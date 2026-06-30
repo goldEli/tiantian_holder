@@ -20,6 +20,12 @@ export function isRankFront(rank, sc) {
   return rankPct(rank, sc) <= 0.2;
 }
 
+// 阶段涨幅为负：数值存在且 < 0。
+export function isGrowthNeg(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n < 0;
+}
+
 // 大盘趋势: 一个涨一个跌视为上涨趋势(up 优先)。仅当无正涨幅且有负涨幅时下跌；否则 unknown。
 export function determineTrend({ hs300Change20d, zz500Change20d } = {}) {
   if (hs300Change20d === null && zz500Change20d === null) return "unknown";
@@ -50,15 +56,28 @@ export function suggestHolding(row, ranks, trend) {
     if (m1Back && w1Front) reasons.push("suggestReasonUp1mBack1wFront");
   }
 
-  const action = reasons.length ? strongestHolding(reasons, trend) : "hold";
+  // 阶段涨幅规则 (不限趋势)：近1月涨幅<0 -> 卖出；近1周涨幅<0 -> 卖出一半。
+  if (isGrowthNeg(e.growth1m)) reasons.push("suggestReason1mGrowthNeg");
+  if (isGrowthNeg(e.growth1w)) reasons.push("suggestReason1wGrowthNeg");
+
+  const action = reasons.length ? strongestHolding(reasons) : "hold";
   return { action, reasons };
 }
 
-function strongestHolding(reasons, trend) {
-  // down 命中任意 -> sell；up 中 sell(bothBack) > sellHalf(1mBack1wFront)
-  if (trend === "down") return "sell";
-  if (reasons.includes("suggestReasonUpBothBack")) return "sell";
-  return "sellHalf";
+// sell 类原因优先于 sellHalf；无命中 -> hold。
+function strongestHolding(reasons) {
+  const SELL = [
+    "suggestReasonDown1wBackLoss",
+    "suggestReasonDown1mBack",
+    "suggestReasonDownBackLoss",
+    "suggestReasonUpBothBack",
+    "suggestReason1mGrowthNeg",
+  ];
+  if (SELL.some((r) => reasons.includes(r))) return "sell";
+  if (reasons.includes("suggestReasonUp1mBack1wFront") || reasons.includes("suggestReason1wGrowthNeg")) {
+    return "sellHalf";
+  }
+  return "hold";
 }
 
 // 定投建议 -> { action: "pause"|"continue", reasons: [] }
@@ -75,6 +94,9 @@ export function suggestRation(row, ranks, trend) {
   } else if (trend === "up") {
     if (m1Back && w1Back) reasons.push("suggestReasonUpBothBack");
   }
+
+  // 阶段涨幅规则 (不限趋势)：近1月涨幅<0 -> 暂停定投。(卖出一半仅适用于持仓，不定投。)
+  if (isGrowthNeg(e.growth1m)) reasons.push("suggestReason1mGrowthNeg");
 
   return { action: reasons.length ? "pause" : "continue", reasons };
 }

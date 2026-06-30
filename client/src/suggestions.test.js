@@ -111,6 +111,32 @@ describe("suggestHolding", () => {
   it("missing ranks -> hold", () => {
     expect(suggestHolding(row("A", -100), {}, "down").action).toBe("hold");
   });
+
+  it("1m stage growth < 0 -> sell regardless of trend (rule 3.1)", () => {
+    const r = suggestHolding(row("A", 100), { A: { growth1m: -0.5, growth1w: 1 } }, "up");
+    expect(r.action).toBe("sell");
+    expect(r.reasons).toContain("suggestReason1mGrowthNeg");
+  });
+
+  it("1w stage growth < 0 (and 1m not negative) -> sellHalf regardless of trend (rule 3.2)", () => {
+    const r = suggestHolding(row("A", 100), { A: { growth1m: 0.5, growth1w: -0.2 } }, "up");
+    expect(r.action).toBe("sellHalf");
+    expect(r.reasons).toContain("suggestReason1wGrowthNeg");
+  });
+
+  it("1m growth negative beats 1w growth negative -> sell", () => {
+    const r = suggestHolding(row("A", 100), { A: { growth1m: -0.5, growth1w: -0.2 } }, "up");
+    expect(r.action).toBe("sell");
+    expect(r.reasons).toContain("suggestReason1mGrowthNeg");
+    expect(r.reasons).toContain("suggestReason1wGrowthNeg");
+  });
+
+  it("non-negative growth -> no growth reason (unknown trend, hold)", () => {
+    const r = suggestHolding(row("A", 100), { A: { growth1m: 0.5, growth1w: 0 } }, "unknown");
+    expect(r.action).toBe("hold");
+    expect(r.reasons).not.toContain("suggestReason1mGrowthNeg");
+    expect(r.reasons).not.toContain("suggestReason1wGrowthNeg");
+  });
 });
 
 describe("suggestRation", () => {
@@ -152,5 +178,15 @@ describe("suggestRation", () => {
 
   it("missing ranks -> continue", () => {
     expect(suggestRation(row("A", -100), {}, "down").action).toBe("continue");
+  });
+
+  it("1m stage growth < 0 -> pause regardless of trend (rule 3.1)", () => {
+    const r = suggestRation(row("A", 100), { A: { growth1m: -0.5, growth1w: 1 } }, "up");
+    expect(r.action).toBe("pause");
+    expect(r.reasons).toContain("suggestReason1mGrowthNeg");
+  });
+
+  it("1w stage growth < 0 alone does not pause ration (sell-half is holdings-only)", () => {
+    expect(suggestRation(row("A", 100), { A: { growth1m: 0.5, growth1w: -0.2 } }, "up").action).toBe("continue");
   });
 });

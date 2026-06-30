@@ -22,7 +22,8 @@ describe("SuggestionRulesPanel", () => {
     expect(screen.getByText("下跌趋势")).toBeInTheDocument();
     expect(screen.getByText("上涨趋势")).toBeInTheDocument();
     expect(screen.getAllByText("卖出").length).toBeGreaterThan(0);
-    expect(screen.getByText("卖出一半")).toBeInTheDocument();
+    expect(screen.getAllByText("卖出一半").length).toBeGreaterThan(0);
+    expect(screen.getByText(/阶段涨幅规则/)).toBeInTheDocument();
     expect(screen.getByText(/无规则命中 → 持有/)).toBeInTheDocument();
   });
 

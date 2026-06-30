@@ -50,6 +50,10 @@ const HOLDING_RULES = {
     { conditionKey: "rulesUpHoldingBothBack", action: "sell" },
     { conditionKey: "rulesUpHolding1mBack1wFront", action: "sellHalf" },
   ],
+  growth: [
+    { conditionKey: "rulesHolding1mGrowthNeg", action: "sell" },
+    { conditionKey: "rulesHolding1wGrowthNeg", action: "sellHalf" },
+  ],
 };
 
 const RATION_RULES = {
@@ -58,6 +62,7 @@ const RATION_RULES = {
     { conditionKey: "rulesDownRation1mBack", action: "pause" },
   ],
   up: [{ conditionKey: "rulesUpRationBothBack", action: "pause" }],
+  growth: [{ conditionKey: "rulesRation1mGrowthNeg", action: "pause" }],
 };
 
 export default function SuggestionRulesPanel({ kind = "holding" }) {
@@ -77,6 +82,11 @@ export default function SuggestionRulesPanel({ kind = "holding" }) {
         </Group>
         <Group titleKey="rulesUpTrend">
           {rules.up.map((r) => (
+            <RuleRow key={r.conditionKey} conditionKey={r.conditionKey} action={r.action} />
+          ))}
+        </Group>
+        <Group titleKey="rulesGrowthTitle">
+          {rules.growth.map((r) => (
             <RuleRow key={r.conditionKey} conditionKey={r.conditionKey} action={r.action} />
           ))}
         </Group>

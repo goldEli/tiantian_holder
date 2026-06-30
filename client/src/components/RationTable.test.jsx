@@ -53,6 +53,29 @@ describe('RationTable', () => {
     expect(screen.getByRole('columnheader', { name: '近1月排名' })).toBeInTheDocument();
   });
 
+  it('renders 1-week and 1-month stage growth column headers and values', () => {
+    const items = [
+      { planId: 'p1', productCode: '001', productName: 'A' },
+    ];
+    const { container } = render(<RationTable items={items} stateLabel="进行中" ranks={{ '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100', growth1m: -1.5, growth1w: 0.3 } }} />);
+    expect(screen.getByRole('columnheader', { name: '近1周涨幅' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '近1月涨幅' })).toBeInTheDocument();
+    expect(container.textContent).toContain('-1.50%');
+    expect(container.textContent).toContain('+0.30%');
+  });
+
+  it('suggests 暂停定投 when 1m stage growth < 0 regardless of trend', async () => {
+    mockIndexTrend('up');
+    const items = [
+      { planId: 'p1', productCode: '001', productName: 'A', profit: '100' },
+    ];
+    const ranks = { '001': { rank: '5', sc: '100', rank1w: '2', sc1w: '100', growth1m: -0.5, growth1w: 0.3 } };
+    render(<RationTable items={items} stateLabel="进行中" ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('暂停定投')).toBeInTheDocument();
+    });
+  });
+
   it('shows amountMin~amountMax range when both are present', async () => {
     const items = [
       {

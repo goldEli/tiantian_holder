@@ -43,6 +43,12 @@ function parseRank(value) {
   return { rank: match[1], sc: match[2] };
 }
 
+// 阶段涨幅字符串 (如 "0.22%" / "-0.01%") → 数值 (0.22 / -0.01)；无法解析返回 null。
+export function parseGrowth(value) {
+  const n = parseFloat(String(value || "").replace("%", "").trim());
+  return Number.isFinite(n) ? n : null;
+}
+
 export function parseFundStagePerformance(html) {
   const table = String(html || "").match(/id=["']increaseAmount_stage["'][\s\S]*?<table\b[\s\S]*?<\/table>/i)?.[0];
   if (!table) throw new Error("fund stage performance table not found");
@@ -151,10 +157,14 @@ export async function fetchFundRanks(runTtskill, fundCodes, {
     const oneMonth = periods.find((p) => p.period === PERIOD_1M);
     if (oneMonth?.rank && oneMonth?.sc) {
       const entry = { rank: oneMonth.rank, sc: oneMonth.sc };
+      const g1m = parseGrowth(oneMonth.stageGrowth);
+      if (g1m != null) entry.growth1m = g1m;
       const oneWeek = periods.find((p) => p.period === PERIOD_1W);
       if (oneWeek?.rank && oneWeek?.sc) {
         entry.rank1w = oneWeek.rank;
         entry.sc1w = oneWeek.sc;
+        const g1w = parseGrowth(oneWeek.stageGrowth);
+        if (g1w != null) entry.growth1w = g1w;
       }
       ranks[code] = entry;
     }
