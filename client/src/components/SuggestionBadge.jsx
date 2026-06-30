@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n.js";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 
 const STYLES = {
   sell: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
@@ -19,13 +20,27 @@ const LABEL_KEY = {
 export default function SuggestionBadge({ action, reasons = [] }) {
   const { t } = useI18n();
   const label = t(LABEL_KEY[action] || "suggestHold");
-  const title = reasons.length ? reasons.map((r) => t(r)).join("；") : "";
-  return (
+  const detail = reasons.length ? reasons.map((r) => t(r)).join("；") : null;
+  const badge = (
     <span
       className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ${STYLES[action] || STYLES.hold}`}
-      title={title}
     >
       {label}
     </span>
+  );
+
+  if (!detail) return badge;
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex cursor-help">{badge}</span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[90vw]">
+          <div className="text-xs">{detail}</div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
