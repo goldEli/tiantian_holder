@@ -5,7 +5,7 @@ import express from "express";
 import { fetchFundRanks, extractFundCodes, getFundStagePerformance } from "./ranks.js";
 import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.js";
 import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
-import { fetchMarketIndices } from "./indexData.js";
+import { fetchMarketIndices, fetchMarketTrend } from "./indexData.js";
 
 export function createApp({
   runTtskill,
@@ -231,10 +231,10 @@ export function createApp({
 
     try {
       send({ step: "fetch", status: "running", text: "正在获取市场指数..." });
-      const { groups } = await fetchMarketIndices();
+      const [{ groups }, trend] = await Promise.all([fetchMarketIndices(), fetchMarketTrend()]);
 
       if (indexCacheFile) {
-        const result = { ts: now(), groups };
+        const result = { ts: now(), groups, ...trend };
         await writeFile(indexCacheFile, JSON.stringify(result, null, 2), "utf-8");
       }
       send({ step: "done", status: "ok", text: "指数数据同步完成" });

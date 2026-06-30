@@ -1,6 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FundTable, { rankPct } from './FundTable';
+
+function mockIndexTrend(trend) {
+  vi.stubGlobal('fetch', vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ trend }),
+  })));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('rankPct', () => {
   it('returns rank/sc as a fraction', () => {
@@ -89,5 +100,50 @@ describe('FundTable', () => {
     expect(rows[0].textContent).toContain('5/100');
     expect(rows[1].textContent).toContain('50/100');
     expect(rows[2].textContent).toContain('--');
+  });
+
+  it('renders the suggestion column header', () => {
+    mockIndexTrend('unknown');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '0', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    render(<FundTable list={list} ranks={{ '001': { rank: '5', sc: '100' } }} />);
+    expect(screen.getByRole('columnheader', { name: '操作建议' })).toBeInTheDocument();
+  });
+
+  it('suggests 卖出 when down trend and 1m rank lagging', async () => {
+    mockIndexTrend('down');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '100', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = { '001': { rank: '80', sc: '100', rank1w: '50', sc1w: '100' } };
+    render(<FundTable list={list} ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('卖出')).toBeInTheDocument();
+    });
+  });
+
+  it('suggests 卖出一半 when up trend, 1m lagging but 1w leading', async () => {
+    mockIndexTrend('up');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '100', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = { '001': { rank: '80', sc: '100', rank1w: '10', sc1w: '100' } };
+    render(<FundTable list={list} ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('卖出一半')).toBeInTheDocument();
+    });
+  });
+
+  it('suggests 持有 when trend unknown', async () => {
+    mockIndexTrend('unknown');
+    const list = [
+      { ptype: 'fund', fundCode: '001', fundName: 'A', assetValue: '1', constantProfit: '-100', constantProfitRate: '0%', dailyProfit: '0' },
+    ];
+    const ranks = { '001': { rank: '80', sc: '100', rank1w: '80', sc1w: '100' } };
+    render(<FundTable list={list} ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('持有')).toBeInTheDocument();
+    });
   });
 });

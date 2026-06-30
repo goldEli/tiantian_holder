@@ -1,10 +1,11 @@
-const INDEX_CODES = [
+export const INDEX_CODES = [
   { code: "1.000001", name: "上证指数", group: "A股" },
   { code: "0.399001", name: "深证成指", group: "A股" },
   { code: "0.399006", name: "创业板指", group: "A股" },
   { code: "1.000688", name: "科创50", group: "A股" },
   { code: "0.399005", name: "中小100", group: "A股" },
   { code: "1.000300", name: "沪深300", group: "A股" },
+  { code: "1.000905", name: "中证500", group: "A股" },
   { code: "100.HSI", name: "恒生指数", group: "亚洲" },
   { code: "100.N225", name: "日经225", group: "亚洲" },
   { code: "100.KS11", name: "韩国KOSPI", group: "亚洲" },
@@ -48,4 +49,37 @@ export async function fetchMarketIndices({ fetchFn = fetch } = {}) {
   }
 
   return { groups: Object.entries(byGroup).map(([name, indices]) => ({ name, indices })) };
+}
+
+const KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get";
+
+export async function fetchIndexChange20d(secid, { fetchFn = fetch } = {}) {
+  const url = `${KLINE_URL}?secid=${secid}&klt=101&fqt=1&end=20500101&lmt=21&fields1=f1,f2,f3&fields2=f51,f53`;
+  try {
+    const res = await fetchFn(url, { headers: EASTMONEY_HEADERS });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const klines = json?.data?.klines || [];
+    if (klines.length < 2) return null;
+    const first = parseFloat(String(klines[0]).split(",")[1]);
+    const last = parseFloat(String(klines[klines.length - 1]).split(",")[1]);
+    if (!isFinite(first) || !isFinite(last) || first === 0) return null;
+    return ((last - first) / first) * 100;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMarketTrend({ fetchFn = fetch } = {}) {
+  const [hs300Change20d, zz500Change20d] = await Promise.all([
+    fetchIndexChange20d("1.000300", { fetchFn }),
+    fetchIndexChange20d("1.000905", { fetchFn }),
+  ]);
+  let trend = "unknown";
+  if (hs300Change20d !== null || zz500Change20d !== null) {
+    // 一个涨一个跌视为上涨趋势(up 优先)；仅当无正涨幅且有负涨幅时才下跌。
+    if (hs300Change20d > 0 || zz500Change20d > 0) trend = "up";
+    else if (hs300Change20d < 0 || zz500Change20d < 0) trend = "down";
+  }
+  return { hs300Change20d, zz500Change20d, trend };
 }

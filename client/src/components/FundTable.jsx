@@ -3,6 +3,9 @@ import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
 import FundCodeLink from "./FundCodeLink";
 import { PercentileBar } from "./ui/charts";
+import SuggestionBadge from "./SuggestionBadge";
+import { useMarketTrend } from "../hooks/useMarketTrend";
+import { suggestHolding } from "../suggestions";
 
 export function rankPct(rank, sc) {
   if (!rank || !sc) return 9999;
@@ -19,6 +22,7 @@ function Glyph({ v }) {
 
 export default function FundTable({ list, ranks }) {
   const { t } = useI18n();
+  const { trend } = useMarketTrend();
   const funds = (list || []).filter((f) => f.ptype === "fund");
 
   if (!funds.length) {
@@ -98,6 +102,15 @@ export default function FundTable({ list, ranks }) {
         const rk = ranks?.[code]?.rank;
         const sc = ranks?.[code]?.sc;
         return <PercentileBar rank={rk} sc={sc} />;
+      },
+    },
+    {
+      id: "suggestion",
+      header: t("suggestionCol"),
+      size: 100,
+      cell: ({ row }) => {
+        const s = suggestHolding(row.original, ranks, trend);
+        return <SuggestionBadge action={s.action} reasons={s.reasons} />;
       },
     },
     {

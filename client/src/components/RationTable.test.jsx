@@ -1,6 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import RationTable from './RationTable';
+
+function mockIndexTrend(trend) {
+  vi.stubGlobal('fetch', vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ trend }),
+  })));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('RationTable', () => {
   it('shows empty state when no items', () => {
@@ -58,6 +69,37 @@ describe('RationTable', () => {
     await waitFor(() => {
       expect(container.innerHTML).toContain('300');
       expect(container.innerHTML).toContain('800');
+    });
+  });
+
+  it('renders the suggestion column header', () => {
+    mockIndexTrend('unknown');
+    const items = [{ planId: 'p1', productCode: '001', productName: 'A' }];
+    render(<RationTable items={items} stateLabel="进行中" ranks={{ '001': { rank: '5', sc: '100' } }} />);
+    expect(screen.getByRole('columnheader', { name: '操作建议' })).toBeInTheDocument();
+  });
+
+  it('suggests 暂停定投 when down trend and 1m rank lagging', async () => {
+    mockIndexTrend('down');
+    const items = [
+      { planId: 'p1', productCode: '001', productName: 'A', profit: '100' },
+    ];
+    const ranks = { '001': { rank: '80', sc: '100', rank1w: '50', sc1w: '100' } };
+    render(<RationTable items={items} stateLabel="进行中" ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('暂停定投')).toBeInTheDocument();
+    });
+  });
+
+  it('suggests 继续 when up trend and ranks leading', async () => {
+    mockIndexTrend('up');
+    const items = [
+      { planId: 'p1', productCode: '001', productName: 'A', profit: '100' },
+    ];
+    const ranks = { '001': { rank: '10', sc: '100', rank1w: '10', sc1w: '100' } };
+    render(<RationTable items={items} stateLabel="进行中" ranks={ranks} />);
+    await waitFor(() => {
+      expect(screen.getByText('继续')).toBeInTheDocument();
     });
   });
 });
