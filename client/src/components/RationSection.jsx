@@ -5,6 +5,7 @@ import { Card } from "./ui/card";
 import { Skeleton } from "./ui/skeleton";
 import ErrorState from "./ErrorState";
 import SectionHeader from "./SectionHeader";
+import SuggestionRulesPanel from "./SuggestionRulesPanel";
 import { fmtMoney } from "../utils";
 import { useRationSync } from "../hooks/useRationSync";
 import { useI18n } from "../i18n.js";
@@ -94,6 +95,8 @@ export default function RationSection() {
               </Card>
             </div>
           )}
+
+          <SuggestionRulesPanel kind="ration" />
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>

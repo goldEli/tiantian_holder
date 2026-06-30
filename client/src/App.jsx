@@ -13,6 +13,7 @@ import FundHeatmap from "./components/FundHeatmap";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
+import SuggestionRulesPanel from "./components/SuggestionRulesPanel";
 import ThemeToggle from "./components/ThemeToggle";
 import LanguageToggle from "./components/LanguageToggle";
 import ErrorState from "./components/ErrorState";
@@ -476,6 +477,7 @@ function App() {
                       {funds.length} {t("unitFunds")}
                     </span>
                   </div>
+                  <SuggestionRulesPanel kind="holding" />
                   <div className="rounded-xl border bg-card p-4">
                     {data && <FundTable list={data.list} ranks={data.ranks} />}
                   </div>
