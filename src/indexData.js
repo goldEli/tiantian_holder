@@ -61,25 +61,37 @@ export async function fetchIndexChange20d(secid, { fetchFn = fetch } = {}) {
     const json = await res.json();
     const klines = json?.data?.klines || [];
     if (klines.length < 2) return null;
-    const first = parseFloat(String(klines[0]).split(",")[1]);
-    const last = parseFloat(String(klines[klines.length - 1]).split(",")[1]);
+    const series = klines.map((k) => {
+      const [date, close] = String(k).split(",");
+      return { date, close: parseFloat(close) };
+    });
+    const first = series[0].close;
+    const last = series[series.length - 1].close;
     if (!isFinite(first) || !isFinite(last) || first === 0) return null;
-    return ((last - first) / first) * 100;
+    return { change20d: ((last - first) / first) * 100, series };
   } catch {
     return null;
   }
 }
 
 export async function fetchMarketTrend({ fetchFn = fetch } = {}) {
-  const [hs300Change20d, zz500Change20d] = await Promise.all([
+  const [hs300, zz500] = await Promise.all([
     fetchIndexChange20d("1.000300", { fetchFn }),
     fetchIndexChange20d("1.000905", { fetchFn }),
   ]);
+  const hs300Change20d = hs300?.change20d ?? null;
+  const zz500Change20d = zz500?.change20d ?? null;
   let trend = "unknown";
   if (hs300Change20d !== null || zz500Change20d !== null) {
     // 一个涨一个跌视为上涨趋势(up 优先)；仅当无正涨幅且有负涨幅时才下跌。
     if (hs300Change20d > 0 || zz500Change20d > 0) trend = "up";
     else if (hs300Change20d < 0 || zz500Change20d < 0) trend = "down";
   }
-  return { hs300Change20d, zz500Change20d, trend };
+  return {
+    hs300Change20d,
+    zz500Change20d,
+    trend,
+    hs300Series: hs300?.series ?? null,
+    zz500Series: zz500?.series ?? null,
+  };
 }

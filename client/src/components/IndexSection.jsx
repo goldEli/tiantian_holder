@@ -3,6 +3,7 @@ import { Card } from "./ui/card";
 import { Skeleton } from "./ui/skeleton";
 import ErrorState from "./ErrorState";
 import SectionHeader from "./SectionHeader";
+import TrendChart from "./TrendChart";
 import { useIndexSync } from "../hooks/useIndexSync";
 import { useI18n } from "../i18n.js";
 
@@ -50,6 +51,16 @@ export default function IndexSection() {
         syncLabel={t("syncIndex")}
         onSync={doSync}
       />
+
+      {!loading && !error && (data?.hs300Series || data?.zz500Series) && (
+        <TrendChart
+          trend={data.trend}
+          hs300Change20d={data.hs300Change20d}
+          zz500Change20d={data.zz500Change20d}
+          hs300Series={data.hs300Series}
+          zz500Series={data.zz500Series}
+        />
+      )}
 
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">

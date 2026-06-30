@@ -45,7 +45,7 @@ describe("fetchMarketIndices", () => {
 });
 
 function klineResponse(closes) {
-  const klines = closes.map((c, i) => `2026-0${(i % 9) + 1}-0${(i % 9) + 1},${c}`);
+  const klines = closes.map((c, i) => `2026-06-${String(i + 1).padStart(2, "0")},${c}`);
   return {
     ok: true,
     json: async () => ({ data: { klines } }),
@@ -53,11 +53,11 @@ function klineResponse(closes) {
 }
 
 describe("fetchIndexChange20d", () => {
-  it("computes 20-trading-day pct change from kline closes (last vs first of 21)", async () => {
+  it("computes 20-trading-day pct change and returns the close series", async () => {
     // 21 closes: first 100 -> last 110 => +10%
     const closes = [100, ...Array.from({ length: 19 }, () => 105), 110];
     const fetchFn = vi.fn(async () => klineResponse(closes));
-    const pct = await fetchIndexChange20d("1.000300", { fetchFn });
+    const r = await fetchIndexChange20d("1.000300", { fetchFn });
 
     expect(fetchFn).toHaveBeenCalledWith(
       expect.stringContaining("secid=1.000300"),
@@ -65,14 +65,17 @@ describe("fetchIndexChange20d", () => {
     );
     expect(fetchFn.mock.calls[0][0]).toMatch(/lmt=21/);
     expect(fetchFn.mock.calls[0][0]).toMatch(/klt=101/);
-    expect(pct).toBeCloseTo(10, 5);
+    expect(r.change20d).toBeCloseTo(10, 5);
+    expect(r.series).toHaveLength(21);
+    expect(r.series[0]).toEqual({ date: "2026-06-01", close: 100 });
+    expect(r.series[r.series.length - 1]).toEqual({ date: "2026-06-21", close: 110 });
   });
 
   it("returns negative pct when index fell", async () => {
     const closes = [120, ...Array.from({ length: 19 }, () => 110), 90];
     const fetchFn = vi.fn(async () => klineResponse(closes));
-    const pct = await fetchIndexChange20d("1.000905", { fetchFn });
-    expect(pct).toBeCloseTo(-25, 5);
+    const r = await fetchIndexChange20d("1.000905", { fetchFn });
+    expect(r.change20d).toBeCloseTo(-25, 5);
   });
 
   it("returns null when fewer than 2 closes", async () => {
@@ -98,6 +101,8 @@ describe("fetchMarketTrend", () => {
     expect(r.trend).toBe("up");
     expect(r.hs300Change20d).toBeGreaterThan(0);
     expect(r.zz500Change20d).toBeLessThan(0);
+    expect(r.hs300Series).toHaveLength(21);
+    expect(r.zz500Series).toHaveLength(21);
   });
 
   it("is down when both indices < 0 (no positives)", async () => {
@@ -118,5 +123,7 @@ describe("fetchMarketTrend", () => {
     expect(r.trend).toBe("unknown");
     expect(r.hs300Change20d).toBeNull();
     expect(r.zz500Change20d).toBeNull();
+    expect(r.hs300Series).toBeNull();
+    expect(r.zz500Series).toBeNull();
   });
 });
