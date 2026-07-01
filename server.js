@@ -14,6 +14,7 @@ const app = createApp({
   rationCacheFile: path.join(__dirname, "ration.cache.json"),
   indexCacheFile: path.join(__dirname, "index.cache.json"),
   rankCacheFile: path.join(__dirname, "rank.cache.json"),
+  historyFile: path.join(__dirname, "history.json"),
   clientDist: path.join(__dirname, "client", "dist"),
   publicDir: path.join(__dirname, "public"),
 });

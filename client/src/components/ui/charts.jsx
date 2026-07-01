@@ -1,4 +1,4 @@
-import { useMemo, useId } from "react";
+import { useMemo, useId, useState } from "react";
 
 const CHART_COLORS = [
   "var(--color-chart-1)",
@@ -154,5 +154,120 @@ export function PercentileBar({ rank, sc, width = 56, height = 6 }) {
       </svg>
       <span className="tabular-nums text-xs text-muted-foreground">{rank}/{sc}</span>
     </span>
+  );
+}
+
+// 时间序列折线图：points = [{ label, value }]。手写 SVG，带 hover 提示与稀疏 x 轴标签。
+export function LineChart({
+  points,
+  height = 220,
+  color = "var(--color-primary)",
+  valueFmt = (v) => String(v),
+  emptyText,
+}) {
+  const rawId = useId();
+  const areaId = `lc-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const [hover, setHover] = useState(null);
+  const width = 640;
+  const padL = 8;
+  const padR = 8;
+  const padT = 10;
+  const padB = 18;
+
+  const geom = useMemo(() => {
+    if (!points || points.length < 2) return null;
+    const vals = points.map((p) => Number(p.value));
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const range = max - min || 1;
+    const innerW = width - padL - padR;
+    const innerH = height - padT - padB;
+    const stepX = innerW / (points.length - 1);
+    const coords = points.map((p, i) => {
+      const x = padL + i * stepX;
+      const y = padT + innerH - ((Number(p.value) - min) / range) * innerH;
+      return { x, y };
+    });
+    const line = coords.map((c, i) => (i === 0 ? `M ${c.x} ${c.y}` : `L ${c.x} ${c.y}`)).join(" ");
+    const area = `${line} L ${coords.at(-1).x} ${padT + innerH} L ${coords[0].x} ${padT + innerH} Z`;
+    // 稀疏 x 轴标签：首、中、末。
+    const labelIdx = [0, Math.floor((points.length - 1) / 2), points.length - 1];
+    return { coords, line, area, innerH, labelIdx };
+  }, [points, height]);
+
+  if (!geom) {
+    return (
+      <div className="flex items-center justify-center text-xs text-muted-foreground" style={{ height }}>
+        {emptyText}
+      </div>
+    );
+  }
+
+  const { coords, line, area, innerH, labelIdx } = geom;
+  const onMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * width;
+    let nearest = 0;
+    let best = Infinity;
+    for (let i = 0; i < coords.length; i++) {
+      const d = Math.abs(coords[i].x - x);
+      if (d < best) {
+        best = d;
+        nearest = i;
+      }
+    }
+    setHover(nearest);
+  };
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="block w-full"
+      style={{ height }}
+      onMouseMove={onMove}
+      onMouseLeave={() => setHover(null)}
+      role="img"
+    >
+      <defs>
+        <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#${areaId})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+      {labelIdx.map((i) => (
+        <text
+          key={i}
+          x={coords[i].x}
+          y={height - 4}
+          textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}
+          className="fill-muted-foreground"
+          style={{ fontSize: 10 }}
+        >
+          {points[i].label}
+        </text>
+      ))}
+      {hover != null && (
+        <g className="pointer-events-none">
+          <line
+            x1={coords[hover].x}
+            x2={coords[hover].x}
+            y1={padT}
+            y2={padT + innerH}
+            stroke="var(--color-muted-foreground)"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+          />
+          <circle cx={coords[hover].x} cy={coords[hover].y} r={3} fill={color} stroke="var(--color-background)" strokeWidth={1.5} />
+          <g transform={`translate(${Math.min(coords[hover].x, width - 120)}, ${Math.max(coords[hover].y - 28, padT)})`}>
+            <rect width={120} height={22} rx={4} fill="var(--color-popover)" stroke="var(--color-border)" />
+            <text x={8} y={14} className="fill-popover-foreground" style={{ fontSize: 11 }}>
+              {points[hover].label} · {valueFmt(points[hover].value)}
+            </text>
+          </g>
+        </g>
+      )}
+    </svg>
   );
 }

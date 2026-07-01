@@ -48,6 +48,7 @@ async function fakeRunTtskill(skill, action, bodyStr) {
 const cacheDir = mkdtempSync(path.join(tmpdir(), "tt-e2e-"));
 const cacheFile = path.join(cacheDir, "cache.json");
 const rationCacheFile = path.join(cacheDir, "ration.json");
+const historyFile = path.join(cacheDir, "history.json");
 
 if (process.env.E2E_SEED_CACHE === "1") {
   const seed = {
@@ -66,6 +67,7 @@ const app = createApp({
   runTtskill: fakeRunTtskill,
   cacheFile,
   rationCacheFile,
+  historyFile,
   clientDist: path.join(__dirname, "..", "..", "client", "dist"),
 });
 

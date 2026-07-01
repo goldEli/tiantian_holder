@@ -6,6 +6,7 @@ import { fetchFundRanks, extractFundCodes, getFundStagePerformance } from "./ran
 import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.js";
 import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
 import { fetchMarketIndices, fetchMarketTrend } from "./indexData.js";
+import { buildSnapshot, appendSnapshot, readHistory } from "./history.js";
 
 export async function readCache(cacheFile, ttlMs, now) {
   if (!cacheFile || !existsSync(cacheFile)) return null;
@@ -25,6 +26,7 @@ export function createApp({
   rationCacheFile,
   indexCacheFile,
   rankCacheFile,
+  historyFile,
   clientDist,
   publicDir,
   cacheTtlMs = 300_000,
@@ -88,6 +90,17 @@ export function createApp({
       };
 
       await writeFile(cacheFile, JSON.stringify(result, null, 2), "utf-8");
+      if (historyFile) {
+        try {
+          await appendSnapshot(
+            historyFile,
+            buildSnapshot({ total: result.total, list: result.list, now }),
+          );
+        } catch (err) {
+          // 历史快照失败不影响同步主流程。
+          send({ step: "history", status: "error", text: `历史快照写入失败: ${err.message}` });
+        }
+      }
       send({ step: "done", status: "ok", text: "同步完成" });
     } catch (err) {
       send({ step: "error", status: "error", text: err.message });
@@ -96,6 +109,11 @@ export function createApp({
   });
 
   app.get("/favicon.ico", (_req, res) => res.status(204).end());
+
+  app.get("/api/history", async (_req, res) => {
+    const history = await readHistory(historyFile);
+    res.json(history);
+  });
 
   app.get("/api/fund/:code/performance", async (req, res) => {
     try {

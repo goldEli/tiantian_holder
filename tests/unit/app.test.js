@@ -10,6 +10,7 @@ let cacheFile;
 let recommendCacheFile;
 let rationCacheFile;
 let rankCacheFile;
+let historyFile;
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), "tt-"));
@@ -17,6 +18,7 @@ beforeEach(() => {
   recommendCacheFile = path.join(tmp, "recommend.json");
   rationCacheFile = path.join(tmp, "ration.json");
   rankCacheFile = path.join(tmp, "rank.json");
+  historyFile = path.join(tmp, "history.json");
 });
 
 afterEach(() => {
@@ -144,6 +146,49 @@ describe("POST /api/sync", () => {
     const lines = res.text.trim().split("\n").map((l) => JSON.parse(l));
     expect(lines.at(-1)).toMatchObject({ step: "error", status: "error", text: "boom" });
     expect(existsSync(cacheFile)).toBe(false);
+  });
+
+  it("appends a history snapshot on successful sync", async () => {
+    const runTtskill = makeRunner({
+      ACCOUNT_HOLDING: {
+        holding_total: { holding_total_result: { total: "1000", fund: "800", hqb: "200" } },
+        holding_list: { holding_list_result: [{ ptype: "fund", dailyProfit: "12.5" }] },
+        holding_hqb: { holding_hqb_result: { totalCount: 0, holds: [] } },
+        holding_pension: { holding_pension_result: { total: "0" } },
+        holding_gold: { holding_gold_result: { total: "0" } },
+      },
+    });
+    const app = createApp({ runTtskill, cacheFile, historyFile, now: () => 12345 });
+    await request(app).post("/api/sync");
+    expect(existsSync(historyFile)).toBe(true);
+    const raw = JSON.parse(readFileSync(historyFile, "utf-8"));
+    expect(raw.points).toHaveLength(1);
+    expect(raw.points[0]).toMatchObject({ ts: 12345, total: 1000, fund: 800, hqb: 200, dailyProfit: 12.5 });
+  });
+
+  it("does not write history when sync fails", async () => {
+    const runTtskill = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const app = createApp({ runTtskill, cacheFile, historyFile });
+    await request(app).post("/api/sync");
+    expect(existsSync(historyFile)).toBe(false);
+  });
+});
+
+describe("GET /api/history", () => {
+  it("returns empty points when history file missing", async () => {
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, historyFile });
+    const res = await request(app).get("/api/history");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ points: [] });
+  });
+
+  it("returns stored points", async () => {
+    writeFileSync(historyFile, JSON.stringify({ points: [{ date: "2026-07-01", ts: 1, total: 100 }] }));
+    const app = createApp({ runTtskill: vi.fn(), cacheFile, historyFile });
+    const res = await request(app).get("/api/history");
+    expect(res.body.points).toEqual([{ date: "2026-07-01", ts: 1, total: 100 }]);
   });
 });
 

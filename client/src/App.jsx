@@ -13,6 +13,7 @@ import FundHeatmap from "./components/FundHeatmap";
 import HqbTable from "./components/HqbTable";
 import RecommendSection from "./components/RecommendSection";
 import RationSection from "./components/RationSection";
+import HistoryChart from "./components/HistoryChart";
 import SuggestionRulesPanel from "./components/SuggestionRulesPanel";
 import ThemeToggle from "./components/ThemeToggle";
 import LanguageToggle from "./components/LanguageToggle";
@@ -118,7 +119,7 @@ function SidebarControls({ collapsed, t, setCollapsed }) {
   );
 }
 
-function OverviewDashboard({ data, setActiveTab }) {
+function OverviewDashboard({ data, setActiveTab, refreshKey }) {
   const { t } = useI18n();
   if (!data) {
     return <div className="py-12 text-center text-muted-foreground">{t("overviewNoHoldings")}</div>;
@@ -177,6 +178,8 @@ function OverviewDashboard({ data, setActiveTab }) {
           </Button>
         </div>
       )}
+
+      <HistoryChart refreshKey={data?.ts} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-4">
@@ -440,7 +443,7 @@ function App() {
               ) : error ? (
                 <ErrorState message={error} onRetry={loadCache} />
               ) : (
-                <OverviewDashboard data={data} setActiveTab={setActiveTab} />
+                <OverviewDashboard data={data} setActiveTab={setActiveTab} refreshKey={data?.ts} />
               ))}
 
             {activeTab === "index" && <IndexSection />}
