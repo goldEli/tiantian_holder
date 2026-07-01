@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { fmtMoney, moneyVal, dailyFmt } from "../utils";
 import { useI18n } from "../i18n.js";
 import DataTable from "./ui/data-table";
 import FundCodeLink from "./FundCodeLink";
+import FundDetailDrawer from "./FundDetailDrawer";
 import { PercentileBar } from "./ui/charts";
 import SuggestionBadge from "./SuggestionBadge";
 import { useMarketTrend } from "../hooks/useMarketTrend";
@@ -41,6 +43,7 @@ function Glyph({ v }) {
 export default function FundTable({ list, ranks }) {
   const { t } = useI18n();
   const { trend } = useMarketTrend();
+  const [selected, setSelected] = useState(null);
   const funds = (list || []).filter((f) => f.ptype === "fund");
 
   if (!funds.length) {
@@ -52,7 +55,16 @@ export default function FundTable({ list, ranks }) {
       accessorKey: "fundName",
       header: t("fundName"),
       size: 260,
-      cell: ({ row }) => <span className="font-medium">{row.original.fundName}</span>,
+      cell: ({ row }) => (
+        <button
+          type="button"
+          onClick={() => setSelected(row.original)}
+          className="text-left font-medium text-foreground underline-offset-2 hover:underline"
+          title={t("fundDetail")}
+        >
+          {row.original.fundName}
+        </button>
+      ),
     },
     {
       accessorKey: "fundCode",
@@ -163,5 +175,18 @@ export default function FundTable({ list, ranks }) {
     },
   ];
 
-  return <DataTable columns={columns} data={funds} searchPlaceholder={t("searchFund")} exportFilename="fund-holdings.csv" />;
+  return (
+    <>
+      <DataTable columns={columns} data={funds} searchPlaceholder={t("searchFund")} exportFilename="fund-holdings.csv" />
+      <FundDetailDrawer
+        open={!!selected}
+        onOpenChange={(v) => { if (!v) setSelected(null); }}
+        code={selected?.fundCode}
+        name={selected?.fundName}
+        holding={selected || undefined}
+        ranks={ranks}
+        trend={trend}
+      />
+    </>
+  );
 }
