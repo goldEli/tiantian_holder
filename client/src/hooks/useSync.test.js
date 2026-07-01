@@ -6,6 +6,8 @@ function makeStream(lines) {
   const encoder = new TextEncoder();
   let i = 0;
   return {
+    ok: true,
+    status: 200,
     body: {
       getReader() {
         return {

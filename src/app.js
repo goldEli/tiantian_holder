@@ -7,6 +7,17 @@ import { fetchRecommendations, PERIODS as RECOMMEND_PERIODS } from "./recommend.
 import { fetchRationPlans, STATES as RATION_STATES } from "./ration.js";
 import { fetchMarketIndices, fetchMarketTrend } from "./indexData.js";
 
+export async function readCache(cacheFile, ttlMs, now) {
+  if (!cacheFile || !existsSync(cacheFile)) return null;
+  try {
+    const cached = JSON.parse(await readFile(cacheFile, "utf-8"));
+    const age = now() - cached.ts;
+    return { ...cached, cached: age < ttlMs, age_sec: Math.floor(age / 1000) };
+  } catch {
+    return null;
+  }
+}
+
 export function createApp({
   runTtskill,
   cacheFile,
@@ -35,17 +46,8 @@ export function createApp({
   }
 
   app.get("/api/holdings", async (_req, res) => {
-    try {
-      if (existsSync(cacheFile)) {
-        const cached = JSON.parse(await readFile(cacheFile, "utf-8"));
-        const age = now() - cached.ts;
-        const fresh = age < cacheTtlMs;
-        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
-      }
-      res.json({ cached: false, empty: true });
-    } catch {
-      res.json({ cached: false, empty: true });
-    }
+    const cached = await readCache(cacheFile, cacheTtlMs, now);
+    res.json(cached ?? { cached: false, empty: true });
   });
 
   app.post("/api/sync", async (_req, res) => {
@@ -123,18 +125,14 @@ export function createApp({
 
   app.get("/api/recommend", async (_req, res) => {
     try {
+      const cached = await readCache(recommendCacheFile, recommendTtlMs, now);
+      if (!cached) return res.json({ cached: false, empty: true, periods: RECOMMEND_PERIODS });
       const heldCodes = await readHoldingFundCodes();
-      if (recommendCacheFile && existsSync(recommendCacheFile)) {
-        const cached = JSON.parse(await readFile(recommendCacheFile, "utf-8"));
-        const age = now() - cached.ts;
-        const fresh = age < recommendTtlMs;
-        const byPeriod = {};
-        for (const key of Object.keys(cached.byPeriod || {})) {
-          byPeriod[key] = annotateHeld(cached.byPeriod[key], heldCodes);
-        }
-        return res.json({ ...cached, byPeriod, cached: fresh, age_sec: Math.floor(age / 1000) });
+      const byPeriod = {};
+      for (const key of Object.keys(cached.byPeriod || {})) {
+        byPeriod[key] = annotateHeld(cached.byPeriod[key], heldCodes);
       }
-      res.json({ cached: false, empty: true, periods: RECOMMEND_PERIODS });
+      res.json({ ...cached, byPeriod });
     } catch {
       res.json({ cached: false, empty: true, periods: RECOMMEND_PERIODS });
     }
@@ -165,17 +163,8 @@ export function createApp({
   });
 
   app.get("/api/ration", async (_req, res) => {
-    try {
-      if (rationCacheFile && existsSync(rationCacheFile)) {
-        const cached = JSON.parse(await readFile(rationCacheFile, "utf-8"));
-        const age = now() - cached.ts;
-        const fresh = age < rationTtlMs;
-        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
-      }
-      res.json({ cached: false, empty: true, states: RATION_STATES });
-    } catch {
-      res.json({ cached: false, empty: true, states: RATION_STATES });
-    }
+    const cached = await readCache(rationCacheFile, rationTtlMs, now);
+    res.json(cached ?? { cached: false, empty: true, states: RATION_STATES });
   });
 
   app.post("/api/ration/sync", async (_req, res) => {
@@ -209,17 +198,8 @@ export function createApp({
   });
 
   app.get("/api/index", async (_req, res) => {
-    try {
-      if (indexCacheFile && existsSync(indexCacheFile)) {
-        const cached = JSON.parse(await readFile(indexCacheFile, "utf-8"));
-        const age = now() - cached.ts;
-        const fresh = age < cacheTtlMs;
-        return res.json({ ...cached, cached: fresh, age_sec: Math.floor(age / 1000) });
-      }
-      res.json({ cached: false, empty: true });
-    } catch {
-      res.json({ cached: false, empty: true });
-    }
+    const cached = await readCache(indexCacheFile, cacheTtlMs, now);
+    res.json(cached ?? { cached: false, empty: true });
   });
 
   app.post("/api/index/sync", async (_req, res) => {
